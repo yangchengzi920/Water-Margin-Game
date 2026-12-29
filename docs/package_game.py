@@ -21,11 +21,11 @@ if git('remote'):
 archive = out / '风雪山神庙.zip'
 installer = out / '安装风雪山神庙.exe'
 # Get only tracked documents / assets. Export a fresh local Git database
-# without the user's configuration, logs, unrelated objects or hooks.
+# without the user's configuration, logs or hooks.
 import tempfile
 with tempfile.TemporaryDirectory(dir=out) as t:
     clean = Path(t) / 'game'
-    subprocess.run(['git','clone','--quiet','--no-local',str(root),str(clean)],check=True)
+    subprocess.run(['git','clone','--quiet','--local','--no-hardlinks',str(root),str(clean)],check=True)
     subprocess.run(['git','-C',str(clean),'remote','remove','origin'],check=True)
     with zipfile.ZipFile(archive, 'w', zipfile.ZIP_DEFLATED, compresslevel=6) as z:
         for f in sorted(clean.rglob('*')):
