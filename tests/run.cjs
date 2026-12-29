@@ -15,7 +15,7 @@ if(!playwright)throw new Error('自动化测试需要本机 Playwright，运行�
   p.on('pageerror',e=>errors.push(e.stack));
   p.on('console',m=>{if(m.type()==='error')errors.push(m.text())});
   await p.goto(url.pathToFileURL(path.resolve('index.html')).href);
-  let test=['practice','chapter','retry','boss'].includes(process.argv[2])?process.argv[2]:'chapter';
+  let test=['practice','chapter','retry','boss','records'].includes(process.argv[2])?process.argv[2]:'chapter';
   try{await require('./'+test+'.cjs')(p)}
   catch(err){
    console.error(errors.slice(0,3));console.log(await p.locator('body').innerText());await p.screenshot({path:'tests/output/error-'+test+'.jpg'});throw err

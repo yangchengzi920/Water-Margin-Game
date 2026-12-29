@@ -5,7 +5,9 @@ const {sin,cos,PI,max,min,hypot,floor}=Math;
 const get=(k,f)=>{try{return JSON.parse(localStorage.getItem('snow-1-'+k))??f}catch{return f}},
  save=(k,v)=>{try{localStorage.setItem('snow-1-'+k,JSON.stringify(v));return true}catch{return false}};
 const opt=Object.assign({quality:0,shadow:true,cinema:true,shake:true,volume:.68,diff:1,perf:false},get('setup',{}));
-let checkpoint=get('checkpoint',null),base='home',panel=null,menuIndex=0,view=null,b=null,scene=null;
+let checkpoint=null;
+try{checkpoint=SnowRecords.stage(get('checkpoint',null))}catch{}
+let base='home',panel=null,menuIndex=0,view=null,b=null,scene=null;
 const pad=new SnowPad(),hud=new Hud(),keys=new Set(),modes=['说书 · 宽松','好汉 · 标准','死战 · 困难'],places=['草料场','山神庙','陆谦决战'];
 const vols=()=>SFX.mix(opt.volume*(panel?.list==='pause'?.35:1),base==='home'?0:view?.fire||0,b?.fighting&&base==='play'?1:0,view?.inside&&base!=='home'?1:0);
 const sound=id=>{SFX.start();vols();SFX.play(id)};
@@ -124,7 +126,7 @@ function settings(){
  modal('游 戏 设 置',choices.map(([k,s])=>row('o'+k,s)).join('')+
  '<div class="row"><span>音量　<small id="vol"></small></span><input aria-label="音量" type="range" id="volume" max="100"></div>'+
  '<div class="notes">画质数字为渲染宽度上限。流畅档关闭实时阴影和光影增强。<br>当前设备　'+(view?view.gpu.replace('ANGLE (','').split(' Direct3D')[0].slice(0,65):'进入关卡后显示')+'</div>',
- [['返回',back],['切换全屏',full]],back,'settings');
+ [['返回',back],['切换全屏',full],...(base==='home'?[['存档管理',()=>SnowRecords.open({get,checkpoint,modal,settings,home,apply:c=>checkpoint=c})]]:[])],back,'settings');
  for(let [k,,sel] of choices){
   const update=()=>txt('o'+k,'‹　'+sel[+opt[k]]+'　›');
   update();$('o'+k).onclick=()=>{
