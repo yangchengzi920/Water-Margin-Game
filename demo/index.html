@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>夜渡 · 石门 | 水浒异闻</title>
+<link rel="icon" href="../assets/shrine.ico"><link rel="stylesheet" href="night.css">
+</head><body>
+<canvas id="world"></canvas><div id="grade"></div><div id="wound"></div>
+<div id="play" hidden>
+ <header><strong>林冲</strong><div id="vital"><i></i></div><div id="breath"><i></i></div><span id="wine"></span></header>
+ <aside id="boss"><small id="phase">一相</small><h2>镇川石将</h2><div id="stone"><i></i></div><div id="stance"><i></i></div></aside>
+ <div id="sign"></div><div id="warning"></div><div id="counter"></div>
+ <div id="keys">左键 轻击　右键 重击　F 弹反　Shift 闪避　R 饮酒　V 回正</div>
+ <div id="finger"><div id="move"><i></i></div><button data-key="KeyZ">枪</button><button data-key="KeyX">重</button><button data-key="KeyF">挡</button><button data-key="Space">闪</button><button data-key="KeyR">酒</button></div>
+ <button id="rest" aria-label="暂停">Ⅱ</button>
+</div>
+<main id="front">
+ <div id="intro">
+  <div class="kicker"><b></b>水 浒 异 闻<span>壹</span></div>
+  <h1>夜渡</h1><div id="location">石　门</div>
+  <p>三更雨。林冲欲过古渡。<br>桥头石将，忽然开眼。</p>
+  <button id="start" disabled>磨　枪</button><button id="guide">招 式</button>
+ </div>
+ <a id="back" href="../index.html">‹　风雪山神庙</a>
+ <footer>石 门 渡　·　独 立 试 玩　 /　 01</footer>
+</main>
+<div id="note" hidden>
+ <article>
+  <div id="seal">石门渡</div><h3 id="caption"></h3><p id="detail"></p>
+  <button id="resume">继续</button><button id="again">重试</button><button id="leave">回到渡口</button>
+ </article>
+</div>
+<button id="sound" aria-label="切换音频">声　开</button>
+<div id="error" hidden></div>
+<script>window.addEventListener('error',e=>{const a=document.querySelector('#error');a.hidden=false;a.textContent='载入中断，请使用支持 WebGL 2 的浏览器。'+(e.message||'')})</script>
+<script src="../lib/three.js"></script><script src="../js/actors.js"></script><script src="../js/fx-audio.js"></script>
+<script src="figures.js"></script><script src="grove.js"></script><script src="gate.js"></script>
+<script src="duel.js"></script><script src="night.js"></script>
+</body></html>

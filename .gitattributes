@@ -4,3 +4,4 @@
 *.ico binary
 *.exe binary
 *.cmd text eol=crlf
+*.mp3 binary
