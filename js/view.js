@@ -148,7 +148,7 @@ class SnowView{
      float k=.56*noise(p)+.31*noise(2.37*p+1.03)+.13*noise(5.2*p);
      float x=u.x-.5+.088*sin(u.y*6.-clock*4.8+offset)*u.y;
      float temp=k*1.22+(.55-u.y)*.69-x*x*3.9-.12;
-     float alpha=smoothstep(.135,.28,temp)*smoothstep(.0,.12,u.y)*(1.-smoothstep(.78,1.,u.y))*heat;
+     float alpha=smoothstep(.135,.28,temp)*smoothstep(.0,.12,u.y)*(1.-smoothstep(.78,1.,u.y))*heat*smoothstep(0.,.16,u.x)*(1.-smoothstep(.84,1.,u.x));
      vec3 col=mix(vec3(.96,.15,.018),vec3(1.,.62,.08),smoothstep(.15,.5,temp));
      col=mix(col,vec3(1.,.96,.67),smoothstep(.5,.87,temp));
      gl_FragColor=vec4(col,alpha);}`

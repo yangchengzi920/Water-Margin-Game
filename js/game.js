@@ -9,7 +9,7 @@ let checkpoint=get('checkpoint',null),base='home',panel=null,menuIndex=0,view=nu
 const hud=new Hud(),keys=new Set(),modes=['说书 · 宽松','好汉 · 标准','死战 · 困难'],places=['草料场','山神庙','陆谦决战'];
 const vols=()=>SFX.mix(opt.volume*(panel?.list==='pause'?.35:1),base==='home'?0:view?.fire||0,b?.fighting&&base==='play'?1:0);
 const sound=id=>{SFX.start();vols();SFX.play(id)};
-let stop=0,slow=0,pending=0,fire=false,near=false,canLook=false,dying=0,clearedTime=0,walkT=0;
+let stop=0,slow=0,fire=false,near=false,canLook=false,dying=0,clearedTime=0,walkT=0;
 let frameTime=performance.now(),acc=0,walk=0,sideScene=null;
 const flurry=$('flurry'),ctx=flurry.getContext('2d'),flakes=Array.from({length:170},()=>[Math.random(),Math.random(),Math.random()]);
 function resize(){flurry.width=innerWidth;flurry.height=innerHeight;view?.resize()}
@@ -30,7 +30,7 @@ function updateLayers(){
  if(!opt.perf||hero)txt('perf','');
 }
 function clearKeys(){keys.clear();canLook=false;if(b)b.queue=null}
-function mode(v){clearKeys();base=v;panel=null;updateLayers()}
+function mode(v){clearKeys();show('prompt',false);base=v;panel=null;updateLayers()}
 function menus(){return [...$(base==='end'?'endmenu':'menu').querySelectorAll('button')].filter(x=>!x.hidden)}
 function select(i){let m=menus();menuIndex=(i+m.length)%m.length;m.forEach((btn,j)=>btn.classList.toggle('sel',menuIndex===j))}
 function button(node,label,callback){
@@ -42,7 +42,7 @@ function home(){
 for(let id of ['menu','endmenu'])$(id).addEventListener('pointerover',e=>{
  const i=menus().indexOf(e.target);if(i>=0&&i!==menuIndex){select(i);SFX.play('click')}
 });
-$('new').onclick=()=>{sound('click');if(checkpoint&&!checkpoint.won&&checkpoint.cp>0)confirmNew();else start(0,false)};
+$('new').onclick=()=>{sound('click');if(checkpoint&&!checkpoint.won&&(checkpoint.cp>0||checkpoint.walk>1))confirmNew();else start(0,false)};
 $('continue').onclick=()=>{sound('click');start(checkpoint.cp,true)};
 $('manual').onclick=()=>{sound('page');manual()};
 $('options').onclick=()=>{sound('page');settings()};
@@ -58,10 +58,11 @@ function confirmNew(){
 function pause(){
  if(base!=='play'&&base!=='story')return;
  modal('雪　歇','第 一 回　·　'+places[b.cp]+'　 /　 '+modes[opt.diff],
- [['继续',close],['枪法谱',manual],['设置',settings],['重试此战',retry],['返回题页',home]],close,'pause')
+ [['继续',close],['枪法谱',manual],['设置',settings],[walk?'重走序幕':'重试此战',retry],['返回题页',home]],close,'pause')
 }
 function back(){base==='home'?close():pause()}
 function manual(){
+ const returnTo=panel?.list==='pause'?pause:close;
  const pairs=[
  ['移动 / 疾跑','W A S D　/　按住 Shift'],['轻击三连 / 重击','鼠标左键 或 J　/　右键 或 K'],
  ['格挡 / 弹反','按住 L　/　刀锋将至时轻按 L'],['闪避 / 完美闪避','空格 ＋ 方向　/　贴近命中时闪避'],
@@ -70,7 +71,7 @@ function manual(){
  ['对白 / 略过此段','点击 或 Enter　/　F'],['暂停 / 枪法谱 / 全屏','Esc　/　Tab　/　F11']
  ];
  modal('枪 法 谱',pairs.map(x=>'<div class="row"><span>'+x[0]+'</span><span>'+x[1]+'</span></div>').join('')+
- '<p class="notes">青条是体力，出枪、闪避和格挡都会消耗。命中、弹反或完美闪避能积攒金色枪势。敌人的金条耗尽后，贴近追击。红色重劈无法格挡，向侧面闪避。</p>',[['返回',back]],back,'manual');
+ '<p class="notes">青条是体力，出枪、闪避和格挡都会消耗。命中、弹反或完美闪避能积攒金色枪势。敌人的金条耗尽后，贴近追击。红色重劈无法格挡，向侧面闪避。</p>',[['返回',returnTo]],returnTo,'manual');
 }
 function settings(){
  const choices=[
@@ -154,6 +155,7 @@ function advance(skip=false){
    if(walk===2)hud.toast('酒葫芦、絮被、花枪……走罢。');
    if(walk===3)SFX.play('smash');
    if(walk===4)hud.toast('草料场起火了！外头有人说话。');
+   writeSave();
    return
  }
  if(b.cp===0){
@@ -166,18 +168,27 @@ function advance(skip=false){
 $('dialog').onclick=()=>advance();
 $('skip').onclick=e=>{e.stopPropagation();advance(true)};
 function writeSave(won=false){
- checkpoint={cp:b.cp,won,stats:{...b.stats}};return save('checkpoint',checkpoint)
+ checkpoint={cp:b.cp,walk,won,stats:{...b.stats}};return save('checkpoint',checkpoint)
 }
 function load(cp,skip=false){
  b.mode=opt.diff;b.load(cp);walk=cp===0&&!skip?1:0;
  view.indoors(false);sideScene=null;
  if(walk)b.foes=[];
- stop=slow=pending=acc=dying=clearedTime=walkT=0;fire=cp>0;near=false;
+ stop=slow=acc=dying=clearedTime=walkT=0;fire=cp>0;near=false;
  hud.clear();view.clear();view.fire=fire?1:0;scene={i:0};
  mode('story');storyLine();if(skip)advance(true);
  if(!writeSave())hud.toast('浏览器不允许本地存档，本次进度仅在窗口内有效');
  if(cp>0)SFX.play('checkpoint');
  frameTime=performance.now();
+}
+function resumeWalk(stage){
+ const p=b.p;walk=stage;sideScene=scene=null;mode('play');view.snap=true;
+ if(stage===2){p.x=-3.47;p.z=36.3;p.yaw=Math.PI}
+ if(stage>=3){
+  view.indoors(true);p.x=0;p.z=stage===3?1.34:-1.83;
+  if(stage===4){fire=true;view.fire=1;view.orbit=Math.PI;p.yaw=0}
+ }
+ writeSave();hud.toast('已回到上次的落脚处')
 }
 function start(cp,fromSave){
  mode('load');
@@ -186,11 +197,12 @@ function start(cp,fromSave){
    if(!view)view=new SnowView($('stage'),opt);
    view.applySettings();b=new Battle(event,opt.diff);
    if(fromSave&&checkpoint?.stats&&!checkpoint.won)Object.assign(b.stats,checkpoint.stats);
-   load(cp,fromSave);view.render(b,.016,fire?1:0,scene);frameTime=performance.now()
+   let stage=fromSave&&cp===0?checkpoint?.walk:0;
+   load(cp,fromSave&&!stage);if(stage)resumeWalk(stage);view.render(b,.016,fire?1:0,scene||(view.inside?insideCamera():null));frameTime=performance.now()
   }catch(err){show('loading',false);show('error',true);txt('error','启动失败，请检查 Chrome 硬件加速和游戏文件是否完整。\n'+err.message);console.error(err.stack)}
  }));
 }
-function retry(){load(b.cp,true)}
+function retry(){load(b.cp,!walk)}
 function timeStr(t){return floor(t/60)+' 分 '+floor(t%60)+' 秒'}
 function ending(win){
  mode('end');SFX.play(win?'victory':'defeat');
@@ -200,7 +212,7 @@ function ending(win){
  txt('endtitle',win?'雪夜上梁山':'饮恨风雪');
  txt('epilogue',win?'林冲提了花枪，投东便走。\n这一夜，沧州再无看守草料场的林教头。\n前路有柴进的庄院，再往后，便是八百里水泊。':
   ['出枪时留些体力。等刀将落，再按 L 弹反。','夹击时先对付富安。按 C 切换目标，留意差拨的重劈。','红色重劈要向侧面闪。弹反两三次，贴近按 E 追击。'][b.cp]);
- const s=b.stats;txt('summary',timeStr(s.elapsed)+'　｜　弹反 '+s.deflects+'　｜　完美闪避 '+s.dodges+'　｜　最高 '+s.combo+' 连　｜　倒下 '+s.falls+' 次');
+ const s=b.stats;txt('summary','交手 '+timeStr(s.elapsed)+'　｜　弹反 '+s.deflects+'　｜　完美闪避 '+s.dodges+'　｜　最高 '+s.combo+' 连　｜　倒下 '+s.falls+' 次');
  const nav=$('endmenu');nav.replaceChildren();
  button(nav,win?'重 走 此 回':'再 战 此 处',win?()=>start(0,false):retry);
  if(win)button(nav,'再 战 陆 谦',()=>start(2,false));
