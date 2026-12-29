@@ -2,11 +2,21 @@
 
 第一回试玩版 v0.3.0　｜　单人第三人称动作游戏　｜　Windows · 浏览器 · Android
 
-[下载发行版](https://github.com/yangchengzi920/Water-Margin-Game/releases/tag/v0.3.0)　·　[查看第一版](game/风雪山神庙_v0.2.0/游戏工程/)　·　[更新说明](docs/v0.3.0.md)
+[在线玩第一回](https://yangchengzi920.github.io/Water-Margin-Game/)　·　[试玩《夜渡·石门》](https://yangchengzi920.github.io/Water-Margin-Game/demo/)　·　[下载发行版](https://github.com/yangchengzi920/Water-Margin-Game/releases/tag/v0.3.0)　·　[查看第一版](game/风雪山神庙_v0.2.0/游戏工程/)　·　[更新说明](docs/v0.3.0.md)
 
 ![林冲在庙前回马迎敌](game/风雪山神庙_v0.2.0/实机演示/回马枪_v0.2.0.jpg)
 
 本回从雪压草厅开始。林冲在山神庙喝下一口冷酒，隔着庙门听见了熟人的声音。走完序幕，迎战伏兵，截住差拨与富安，再与陆谦决一死战。
+
+## 异闻 · 夜渡石门
+
+[![原创首领战，点击在线试玩](docs/夜渡石门.jpg)](https://yangchengzi920.github.io/Water-Margin-Game/demo/)
+
+夜雨中，镇川石将提刀拦路。金色横扫可以弹反，赤色重劈需要闪避。借力重击打碎架势，趁石将失衡追击。半血后留意加快的刀势。
+
+[下载离线试玩与 25 秒实机录像](https://github.com/yangchengzi920/Water-Margin-Game/releases/tag/night-ferry-v0.1.0)
+
+这是独立的 3D 首领战短篇，带有动态披风、武器拖尾、湿石倒影和随战斗阶段变化的原创器乐配乐。建议在电脑上戴耳机体验。操作说明见[试玩目录](demo/README.md)，独立试玩不读写第一回存档。
 
 ## 开始
 

@@ -476,5 +476,9 @@ function frame(ts){
  if(opt.perf)txt('perf',view.fps+' FPS　'+view.canvas.width+' × '+view.canvas.height)
 }
 $('stage').addEventListener('webglcontextlost',e=>{e.preventDefault();pause();show('error',true);txt('error','渲染中断，请按 Ctrl + R 重载后续关。')});
+// The separate web demo is not packaged in the first chapter Android app.
+if(location.hostname==='yangchengzi920.github.io'&&!window.SnowAndroid){
+ $('sideStory').href='./demo/';$('sideStory').hidden=false;
+}
 home();requestAnimationFrame(frame);
 })();

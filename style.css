@@ -80,3 +80,6 @@ h2{font:normal calc(6.6*var(--u)) var(--pen);letter-spacing:.1em;margin:.2em aut
 #perf{position:absolute;top:2px;right:6px;font:13px monospace;color:#ffdb96;background:#050a10c9;z-index:6;pointer-events:none}
 #error{position:absolute;inset:0 auto auto 0;padding:1.1em;background:#4f1717f5;color:#fff;font-size:17px;white-space:pre-wrap;z-index:10}
 @media(max-aspect-ratio:5/4){#homeHelp{font-size:12px}#guide{bottom:14%}#peek{display:none}#boss{bottom:13%}#logotype{left:6%}nav button{font-size:3vw}#moves{bottom:4%}}
+
+#sideStory{position:absolute;right:4.8%;top:5.3%;padding:.55em 1.04em;color:#f1d6aa;text-decoration:none;font-size:max(13px,calc(1.25*var(--u)));background:linear-gradient(90deg,transparent,#09141ac2 25%,#09141a91);border-right:2px solid #cb9b59;text-shadow:0 2px 5px #000}
+#sideStory:hover,#sideStory:focus-visible{color:#fff5cf;background:#5c211ad1}
