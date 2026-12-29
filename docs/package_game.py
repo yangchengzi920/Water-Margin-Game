@@ -25,8 +25,20 @@ installer = out / '安装风雪山神庙.exe'
 import tempfile
 with tempfile.TemporaryDirectory(dir=out) as t:
     clean = Path(t) / 'game'
-    subprocess.run(['git','clone','--quiet','--local','--no-hardlinks',str(root),str(clean)],check=True)
-    subprocess.run(['git','-C',str(clean),'remote','remove','origin'],check=True)
+    def run(*args, data=None):
+        subprocess.run(['git','-C',str(clean),*args],input=data,check=True)
+    clean.mkdir()
+    run('init','--quiet','-b','main')
+    refs = [git('rev-parse','HEAD')+' refs/heads/main']
+    refs += git('for-each-ref','--format=%(objectname) %(refname)','refs/tags').splitlines()
+    tips = ''.join(line.split()[0]+'\n' for line in refs).encode()
+    pack = subprocess.check_output(['git','-C',str(root),'pack-objects','--revs','--stdout'],input=tips)
+    run('unpack-objects','-q',data=pack)
+    for line in refs:
+        oid, ref = line.split()
+        run('update-ref',ref,oid)
+    run('read-tree','HEAD')
+    run('checkout-index','--all')
     with zipfile.ZipFile(archive, 'w', zipfile.ZIP_DEFLATED, compresslevel=6) as z:
         for f in sorted(clean.rglob('*')):
             name = f.relative_to(clean).as_posix()
