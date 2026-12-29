@@ -39,7 +39,10 @@ class Fighter{
   this.x+=x*speed*dt;this.z+=z*speed*dt;this.travel=wrap(atan2(x,z)-this.yaw);
   this.run=min(1,this.run+dt*21);this.phase+=dt*(3.1+speed*1.89);
  }
- push(yaw,speed){this.kx=sin(yaw)*speed;this.kz=cos(yaw)*speed}
+ push(yaw,speed){
+  if(this.anchored)return;
+  this.kx=sin(yaw)*speed;this.kz=cos(yaw)*speed
+ }
 }
 class Battle{
  constructor(emit,mode=1){this.emit=emit;this.mode=mode;this.serial=0;this.time=0;
@@ -61,6 +64,10 @@ class Battle{
   if(cp===2){const lu=add('lu',0,-4.65,.85,1);if(this.mode===0)lu.hp=lu.maxhp=650}
  }
  get living(){return this.foes.filter(a=>a.alive&&!a.passive)}
+ // In seconds, shared by simulation and HUD. The tail of a roll can still
+ // avoid damage without earning a perfect counter.
+ get perfectWindow(){return [.32,.29,.25][this.mode]}
+ get parryDuration(){return [.29,.205,.158][this.mode]}
  engage(){this.fighting=true;this.cleared=false;this.lock=this.closest(16);this.aggression=.2}
  closest(limit=Infinity,skip=null){
   let best=null;
@@ -79,7 +86,10 @@ class Battle{
   if(id==='dodge'){
    if(this.stamina<19)return false;
    this.spend(19);p.set('dodge',.5);p.ifr=.335;this.dodgePerfect=false;
-   p.dodgeFrom={x:p.x,z:p.z};
+   // A lunging opponent can pass through the original position before
+   // impact. Remember who was already threatening us at the roll's start.
+   const threats=this.living.filter(e=>!e.hit&&attacks[e.action]&&this.threatened(e,attacks[e.action]));
+   p.dodgeFrom={x:p.x,z:p.z,threats};
    const dir=this.queue?.direction;
    if(dir&&hypot(dir.x,dir.z)>.1){ix=dir.x;iz=dir.z}
    p.roll=hypot(ix,iz)>.1?atan2(ix,iz):p.yaw+PI;
@@ -170,14 +180,21 @@ class Battle{
    if(fin&&a.alive){a.poise=a.limit;a.set('hurt',.72);a.cd=.9}
   }
  }
+ threatened(e,move,q=this.p){
+  return dist(q,e)<=move.length+(e.kind==='lu'?.47:.18)&&abs(wrap(toward(e,q)-e.yaw))<=move.arc;
+ }
  defend(e,move){
   const p=this.p,unblock=e.action==='slam';
-  const inArc=q=>dist(q,e)<=move.length+(e.kind==='lu'?.47:.18)&&abs(wrap(toward(e,q)-e.yaw))<=move.arc;
+  const perfect=p.action==='dodge'&&!this.dodgePerfect&&p.t*p.dur<=this.perfectWindow;
   // A successful sidestep leaves the cone before the damage frame. Test its
   // starting position only to award the dodge, never to apply damage.
-  if(!p.alive||(!inArc(p)&&!(p.action==='dodge'&&p.t<.5&&p.dodgeFrom&&inArc(p.dodgeFrom))))return;
+  if(!p.alive)return;
+  if(!this.threatened(e,move)){
+   const from=p.dodgeFrom;
+   if(!perfect||!from||!(from.threats.includes(e)||this.threatened(e,move,from)))return;
+  }
   if(p.ifr>0){
-   if(p.action==='dodge'&&!this.dodgePerfect&&p.t<.5){
+   if(perfect){
     this.dodgePerfect=true;p.counter=.97;this.stats.dodges++;this.gain(22);this.stamina=min(100,this.stamina+14);
     this.signal('惊 鸿');this.emit('perfect',p);
    }
@@ -211,7 +228,7 @@ class Battle{
   this.guardBuffer-=dt;
   if(this.guardBuffer>0&&this.nextGuard<=0&&(p.action==='idle'||p.action==='guard'||(p.action==='light'&&p.t>.5))){
    this.guardBuffer=0;
-   this.parryWindow=[.29,.205,.158][this.mode];this.nextGuard=.41;p.set('guard');
+   this.parryWindow=this.parryDuration;this.nextGuard=.41;p.set('guard');
   }
   this.guardWas=guard;
   if(p.action==='idle'&&guard)p.set('guard');
@@ -302,7 +319,15 @@ class Battle{
    let a=all[i];
    for(let j=i+1;j<all.length;j++){
     let b=all[j],d=dist(a,b);
-    if(d>1.12||!d||a.action==='dodge')continue;
+    if(d>=1.12)continue;
+    // The training partner is a solid obstacle, even on a forward roll.
+    // Move only the player. At coincident centres use the dummy's facing.
+    if(b.anchored){
+     const x=d?(a.x-b.x)/d:sin(b.yaw),z=d?(a.z-b.z)/d:cos(b.yaw);
+     a.x=b.x+1.12*x;a.z=b.z+1.12*z;
+     continue;
+    }
+    if(!d||a.action==='dodge')continue;
     let dx=(a.x-b.x)*.5*(1.12-d)/d,dz=(a.z-b.z)*.5*(1.12-d)/d;
     a.x+=dx;b.x-=dx;a.z+=dz;b.z-=dz;
    }

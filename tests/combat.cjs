@@ -41,7 +41,52 @@ for(let n=0;n<3;n++){
  [g,p,e]=duel(1);e.set('guard',.98);g.queueAction('light');tick(g,.33);assert.equal(e.hp,e.maxhp);
  [g,p,e]=duel(1);e.set('guard',.98);g.queueAction('heavy');tick(g,.56);assert.ok(e.hp<e.maxhp);
 }
-console.log('3x mechanic tests + counter / guard / hold OK');
+// Strike during the final part of a dodge. The start point must be a real
+// threat. Leaving the cone must not lose a perfect dodge, or grant two.
+for(let mode=0;mode<3;mode++){
+ for(const direction of [{x:1,z:0},{x:-1,z:0},{x:0,z:0}]){
+  const [g,p,e]=duel(mode);
+  const lead=g.perfectWindow-.01;
+  e.set('slam',1);e.t=.6-lead;
+  g.queueAction('dodge',direction);
+  tick(g,lead+.015);
+  assert.equal(g.stats.dodges,1,'perfect sidestep / backstep');
+  assert.equal(p.hp,p.maxhp);
+  assert.ok(p.counter>0);
+  g.defend(e,Battle.attacks.slam);
+  assert.equal(g.stats.dodges,1,'one counter per roll');
+ }
+ {
+  const [g,p,e]=duel(mode);
+  e.set('slam',1);e.t=.20;g.queueAction('dodge');tick(g,.42);
+  assert.equal(g.stats.dodges,0,'early retreat must not be perfect');
+  assert.equal(p.counter,0);
+ }
+ {
+  const [g,p,e]=duel(mode);
+  p.z=6;e.set('slam',1);e.t=.5;g.queueAction('dodge');tick(g,.12);
+  assert.equal(g.stats.dodges,0,'out of range');
+  assert.equal(p.hp,p.maxhp);
+ }
+}
+{
+ // At point-blank range the boss can step past the original position
+ // during a single dodge. The impact still counts as a narrowly avoided hit.
+ const [g,p,e]=duel(1);p.z=1.12;e.z=0;
+ e.set('slam',Battle.attacks.slam.dur*.74);e.t=.6-.28/e.dur;
+ assert.ok(g.threatened(e,Battle.attacks.slam));
+ g.queueAction('dodge',{x:1,z:0});tick(g,.30);
+ assert.ok(!g.threatened(e,Battle.attacks.slam,p.dodgeFrom));
+ assert.equal(g.stats.dodges,1,'sidestep past lunging boss');
+}
+{
+ const [g,p,e]=duel();e.set('slam',1);e.t=.58;tick(g,.04);
+ g.queueAction('dodge');tick(g,.08);
+ assert.ok(p.hp<p.maxhp);assert.equal(g.stats.dodges,0,'late dodge cannot erase damage');
+ const oldZ=e.z;e.push(Math.PI,6);tick(g,.03);
+ assert.ok(e.z<oldZ,'story enemies can still be displaced');
+}
+console.log('3x mechanic tests + counter / guard / hold / dodge timing OK');
 function trial(cp,mode,style,period=.18,draw=false){
  const counts={},log=[];
  const g=new Battle((id,actor,data)=>{
