@@ -1,0 +1,33 @@
+#guide.timing{color:#ffdf94;background:linear-gradient(90deg,transparent,#903521e0 24%,#903521e0 76%,transparent);font-weight:bold}
+.mobile #hud{font-size:clamp(10px,2.55vh,17px)}
+.mobile #peek,.mobile #moves,.mobile #prompt kbd,.mobile #skip kbd{display:none}
+.mobile #prompt{bottom:27%;font-size:1.2em}
+.mobile #objective{right:10%;top:4%}.mobile #stats{left:5%;top:5%}
+.mobile #guide{bottom:3%;white-space:normal;width:42%;padding:.4em 1.2em;font-size:1.12em}
+.mobile #boss{bottom:6%;left:29%;width:38%}.mobile #bname{font-size:1.3em}
+.mobile #logotype{top:9%}.mobile #menu{top:42%;gap:.3vh}.mobile #menu button{font-size:clamp(14px,4.25vh,27px);min-height:8.2vh}
+.mobile #menu.saved{top:38%}.mobile #corner{bottom:2%}.mobile #homeHelp{font-size:11px}
+.mobile #sheet article{padding:3vh 4vw;touch-action:pan-y}.mobile #panelTitle{font-size:23px}
+.mobile #sheet #detail,.mobile #sheet #actions{font-size:14px}.mobile #skip{font-size:15px}
+.mobile #endmenu button{font-size:16px}.mobile #summary{margin:1em auto}.mobile #line{font-size:16px}
+#touch{position:absolute;inset:0;touch-action:none;z-index:3;--k:clamp(40px,min(7.6vw,14vh),78px);--r:max(3vw,env(safe-area-inset-right));--b:max(6vh,env(safe-area-inset-bottom))}
+#pan{position:absolute;inset:0}
+#stick,#touch button{position:absolute;border-radius:50%;border:1px solid #efcf9087;background:radial-gradient(ellipse,#161e28b0,#09152480 66%,#ddad6552);box-shadow:0 2px 8px #0006,inset 0 0 0 3px #111c2555;text-shadow:0 1px 3px #050b10;touch-action:none}
+#stick{width:calc(var(--k)*2.08);aspect-ratio:1;left:max(6vw,env(safe-area-inset-left));bottom:10vh;border:1px solid #eee0bc87;background:#18253344}
+#stick i{position:absolute;width:40%;height:40%;inset:30%;border-radius:50%;pointer-events:none;background:radial-gradient(circle at 40% 30%,#f9e5b999,#ad926540);border:1px solid #ffdf93b0}
+#touch button{padding:0;line-height:1;font-size:calc(var(--k)*.40);width:var(--k);aspect-ratio:1;color:#fff1cd;right:calc(var(--r) + var(--dx,0)*var(--k));bottom:calc(var(--b) + var(--dy,0)*var(--k))}
+#touch button.pressed,#touch button.lit{border-color:#ffd078;background:radial-gradient(#a0391bdb,#681f0be0);box-shadow:0 0 12px #ffc9629c}
+#touch [data-code=KeyZ]{--dx:.78;--dy:1.02;width:calc(var(--k)*1.16);background-color:#792919aa}
+#touch [data-code=KeyX]{--dx:0;--dy:2}
+#touch [data-code=Space]{--dx:.05;--dy:0}
+#touch [data-code=KeyF]{--dx:2.06;--dy:.55}
+#touch [data-code=KeyE]{--dx:1.32;--dy:-.14}
+#touch [data-code=KeyQ]{--dx:2;--dy:1.85}
+#touch [data-code=KeyR]{--dx:3.15;--dy:.17;font-size:calc(var(--k)*.29)}
+#touch [data-code=KeyC]{--dx:1.07;--dy:2.53;font-size:calc(var(--k)*.3);width:calc(var(--k)*.82)}
+#touch [data-code=KeyV]{left:4vw;bottom:48vh;font-size:calc(var(--k)*.31);width:calc(var(--k)*.82)}
+#touch [data-code=KeyP]{top:3vh;width:calc(var(--k)*.8);bottom:auto;font:500 calc(var(--k)*.27) serif}
+#touch.walk button:not([data-code=KeyP],[data-code=KeyE],[data-code=KeyV]){display:none}
+#touch.walk [data-code=KeyE]{--dy:.48;--dx:.54}
+@media(orientation:portrait){.mobile:after{content:'请横屏游玩　◇　风雪山神庙';position:fixed;inset:0;z-index:20;display:grid;place-items:center;background:#07141ee8;color:#f4d69e;font:19px var(--serif)}}
+.mobile{-webkit-tap-highlight-color:transparent}

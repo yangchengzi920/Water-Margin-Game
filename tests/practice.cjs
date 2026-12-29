@@ -9,15 +9,23 @@ module.exports=async p=>{
  await p.locator('#practice').click();await shot('lessons');await p.locator('.lessonJump').first().click();
  await p.waitForSelector('#hud');await shot('lesson1');
  const lesson=async n=>p.waitForFunction(i=>document.getElementById('remaining').textContent.includes('第 '+i+' /'),n);
- for(let i=0;i<7;i++){await key('j');await p.waitForTimeout(195)}
- await lesson(2);await p.keyboard.down('k');await p.waitForTimeout(800);await shot('charge');await p.keyboard.up('k');
- await lesson(3);
- const cue=()=>p.waitForFunction(()=>document.querySelector('.warn')?.style.transform.includes('1.21'));
- await cue();await p.keyboard.down('l');await p.waitForFunction(()=>document.getElementById('prompt').innerText.includes('借力'));await p.keyboard.up('l');await key('k');
- await lesson(4);await cue();await p.waitForTimeout(38);await p.keyboard.down('d');await key('Space');await p.keyboard.up('d');
- await lesson(5);await key('k');await p.waitForSelector('#prompt:not([hidden])');await key('e');
+ for(let i=0;i<14;i++){
+  await key('z');await p.waitForTimeout(168);
+  if((await p.locator('#guide').innerText()).includes('已掌握'))break;
+ }
+ await lesson(2);await p.keyboard.down('x');
+ await p.waitForFunction(()=>document.querySelector('#prompt:not([hidden])')?.innerText.includes('蓄'));
+ await shot('charge');await lesson(3);await p.keyboard.up('x');
+ const cue=word=>p.waitForFunction(s=>document.querySelector('#guide.timing')?.innerText.includes(s),word);
+ await cue('弹反');await key('f');
+ await p.waitForFunction(()=>document.querySelector('#prompt:not([hidden])')?.innerText.includes('借力'));await key('x');
+ await lesson(4);await cue('现在闪');await p.keyboard.down('d');await key('Shift');await p.keyboard.up('d');
+ await p.waitForFunction(()=>document.querySelector('#guide')?.innerText.includes('已掌握')&&document.querySelector('#task')?.textContent.includes('完美闪避'));
+ await lesson(5);await key('x');await p.waitForSelector('#prompt:not([hidden])');await key('e');
  await lesson(6);await key('q');await p.waitForTimeout(317);await shot('return-spear');await p.waitForSelector('#over');
  assert.equal(await p.locator('#endtitle').textContent(),'枪法入门');await shot('practice-clear');
  assert.equal(await p.evaluate(()=>localStorage.getItem('snow-1-checkpoint')),null);
- console.log('场内六式操作、结算及主线存档隔离通过')
+ assert.match(await p.locator('#summary').innerText(),/弹反 1.*完美闪避 1/);
+ assert.equal(await p.evaluate(()=>localStorage.getItem('snow-1-lessons')),'63');
+ console.log('Z、X、F、D + Shift、E 和 Q 六式、弹反与完美闪避结算及主线存档隔离通过')
 }

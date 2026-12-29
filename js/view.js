@@ -253,9 +253,9 @@ class SnowView{
   }
   for(let a of units)if(!this.things.has(a))this.obtain(a);
  }
- clear(){this.impacts.reset();this.part.length=0;this.footprints.forEach(m=>m.visible=false);this.orbit=this.pitch=this.zoom=this.shake=0;this.snap=true}
+ clear(){this.freeAim=false;this.impacts.reset();this.part.length=0;this.footprints.forEach(m=>m.visible=false);this.orbit=this.pitch=this.zoom=this.shake=0;this.snap=true}
  camera(b,dt,shot){
-  const p=b.p,lock=b.lock;
+  const p=b.p,lock=this.freeAim?null:b.lock;
   let target=V(p.x,1.24,p.z),eye=V(),fov=51-this.zoom;
   if(shot){
    eye.set(...shot.eye);target.set(...shot.at);fov=shot.fov||46;
@@ -265,7 +265,7 @@ class SnowView{
     const d=Battle.dist(p,lock),a=atan2(lock.x-p.x,p.z-lock.z);
     this.orbit+=Battle.wrap(a-this.orbit)*(this.snap?1:1-exp(-dt*(d<2?5.8:8)));
     const close=sat((5.6-d)/3.4);
-    D=3.9+min(2.32,d*.23)-close*1.54;H=1.74+min(1.1,d*.13);offset=1.62+close*2.16;
+    D=3.9+min(2.32,d*.23)-close*1.54;H=1.74+min(1.1,d*.13)+this.pitch;offset=1.62+close*2.16;
     target.x+=sin(this.orbit)*min(2.12,d*.48);target.z-=cos(this.orbit)*min(2.12,d*.48);target.y=1.02;
     fov+=3;
    }else{target.y=1.25+this.pitch*.27}

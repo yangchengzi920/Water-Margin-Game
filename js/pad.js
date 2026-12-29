@@ -4,7 +4,7 @@
   const bit=i=>1<<i;
   const playKeys=[
     ['KeyE',bit(0)],['Space',bit(1)],['KeyJ',bit(2)],['KeyK',bit(3)],
-    ['KeyL',bit(4)],['KeyQ',bit(5)],['ShiftLeft',bit(6)|bit(10)],
+    ['KeyL',bit(4)],['KeyQ',bit(5)],['PadSprint',bit(6)|bit(10)],
     ['KeyC',bit(7)|bit(14)],['KeyT',bit(11)],['KeyR',bit(12)],
     ['KeyF',bit(13)],['KeyV',bit(15)]
   ];
@@ -30,7 +30,7 @@
   }
   function key(code,down){
     global.dispatchEvent(new KeyboardEvent(down?'keydown':'keyup',{
-      code,key:code==='Space'?' ':code==='ShiftLeft'?'Shift':
+      code,key:code==='Space'?' ':code==='PadSprint'?'Shift':
         code.startsWith('Key')?code.slice(3).toLowerCase():code,
       bubbles:true,cancelable:true
     }));

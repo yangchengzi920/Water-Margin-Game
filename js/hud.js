@@ -5,19 +5,19 @@ const $=id=>document.getElementById(id),show=(id,b)=>$(id).hidden=!b,
  html=(id,s)=>{if($(id).innerHTML!==s)$(id).innerHTML=s},
  scale=(e,f)=>e.style.transform='scaleX('+Math.max(0,Math.min(1,f))+')';
 const hints=[
- '<kbd>W A S D</kbd> 移动　 <kbd>Shift</kbd> 疾跑　 <kbd>J</kbd> 轻击　 <kbd>K</kbd> 重击',
- '<kbd>J</kbd> 连按三击　 长按 <kbd>K</kbd> 蓄力破势　 <kbd>空格</kbd> 闪避',
- '<kbd>L</kbd> 按住格挡　·　刀锋将至时轻按可弹反',
+ '<kbd>W A S D</kbd> 移动　 <kbd>Shift</kbd> 疾跑　 <kbd>左键 / Z</kbd> 轻击　 <kbd>右键 / X</kbd> 重击',
+ '<kbd>左键 / Z</kbd> 连按三击　 长按 <kbd>右键 / X</kbd> 蓄力破势　 <kbd>Shift</kbd> 闪避',
+ '<kbd>F</kbd> 按住格挡　·　刀锋将至时轻按可弹反',
  '敌人金色架势耗尽，近身按 <kbd>E</kbd> 追击',
  '<kbd>R</kbd> 饮酒回血　 <kbd>Q</kbd> 满势释放回马枪',
  '<kbd>W</kbd> 穿过山门　·　靠近庙前听动静',
- '<kbd>鼠标中键</kbd> 切换锁定　 <kbd>空格</kbd> 闪避红色重劈'
+ '<kbd>鼠标中键</kbd> 切换锁定　 <kbd>Shift</kbd> 闪避红色重劈'
 ];
 class Hud{
  constructor(){this.clear()}
  clear(){
   this.tags=new Map();this.nums=[];$('marks').replaceChildren();this.message=this.notice=this.red=this.white=0;
-  this.guideStart=null;this.tip='';this.last=0;this.frame=0;this.perfect=0;
+  $('guide').classList.remove('timing');this.guideStart=null;this.tip='';this.last=0;this.frame=0;this.perfect=0;
  }
  toast(s,d=2.6){this.message=d;text('toast',s)}
  signal(s){this.notice=.62;text('signal',s)}
@@ -83,7 +83,7 @@ class Hud{
    let tell=Battle.attacks[a.action]&&a.t<.62,stun=a.action==='stunned';
    let w=el.children[0];w.className='warn'+(a.action==='slam'?' red':'');
    w.textContent=stun?'◆':a.action==='guard'?'架刀':tell?({thrust:'突刺',sweep:'横扫',slam:'危 · 重劈'})[a.action]:'';
-   if(tell)w.style.transform='scale('+((.6-a.t)*a.dur<(a.action==='slam'?.224:[.252,.191,.146][b.mode])?1.21:1)+')';else w.style.transform='';
+   if(tell)w.style.transform='scale('+((.6-a.t)*a.dur<(a.action==='slam'?b.perfectWindow:b.parryDuration)?1.21:1)+')';else w.style.transform='';
    if(edge)w.textContent=(side<0?'◀ ':'')+(tell?(a.action==='slam'?'重劈':'来袭'):a.name)+(side>0?' ▶':'');
    el.children[4].hidden=a!==b.lock||edge;
    if(boss){el.children[1].hidden=el.children[2].hidden=el.children[3].hidden=true}
@@ -95,11 +95,11 @@ class Hud{
    n.el.style.transform='translate('+pt.x+'px,'+pt.y+'px)';n.el.style.opacity=pt.visible?Math.min(1,(.82-n.t)*3):0;
    if(n.t>.82){n.el.remove();return false}return true;
   });
-  let hint=b.vulnerable()?'<kbd>E</kbd>　破势追击':p.holding?'蓄 力　'+Math.round(p.charge*100)+'%':p.counter>0?'<kbd>K</kbd>　借力反击':near?'<kbd>E</kbd>　冲进庙院':b.focus>=100&&b.fighting?'<kbd>Q</kbd>　回马枪':p.hp<=47&&b.wine?'<kbd>R</kbd>　饮酒疗伤':'';
+  let hint=b.vulnerable()?'<kbd>E</kbd>　破势追击':p.holding?'蓄 力　'+Math.round(p.charge*100)+'%':p.counter>0?'<kbd>右键 / X</kbd>　借力反击':near?'<kbd>E</kbd>　冲进庙院':b.focus>=100&&b.fighting?'<kbd>Q</kbd>　回马枪':p.hp<=47&&b.wine?'<kbd>R</kbd>　饮酒疗伤':'';
   if(!p.alive||!b.fighting&&!near||p.action==='finisher'||p.action==='heal')hint='';
   show('prompt',!!hint);html('prompt',hint);
   if(b.practice){
-   show('guide',true);text('guide',b.tip);if(b.solved||b.idx===5)show('prompt',false);return
+   show('guide',true);text('guide',b.tip);$('guide').classList.toggle('timing',!!b.cue);if(b.solved||b.idx===5)show('prompt',false);return
   }
   if(b.fighting&&this.guideStart===null)this.guideStart=b.time;
   let ti=Math.max(0,b.time-(this.guideStart||0));

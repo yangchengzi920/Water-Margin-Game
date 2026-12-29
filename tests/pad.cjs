@@ -66,7 +66,7 @@ if(process.argv.includes('--preflight')){console.log('Controller test dependenci
       const seen=[];
       for(const type of ['keyup','keydown'])window.addEventListener(type,e=>{seen.push((type==='keyup'?'-':'+')+e.code);e.stopImmediatePropagation()},true);
       frame('play');
-      const expected=['KeyE','Space','KeyJ','KeyK','KeyL','KeyQ','ShiftLeft','KeyC','Tab','Escape','ShiftLeft','KeyT','KeyR','KeyF','KeyC','KeyV'];
+      const expected=['KeyE','Space','KeyJ','KeyK','KeyL','KeyQ','PadSprint','KeyC','Tab','Escape','PadSprint','KeyT','KeyR','KeyF','KeyC','KeyV'];
       for(let i=0;i<16;i++){
         seen.length=0;hold(i,'play');frame('play');frame('play');up(i,'play');
         assert(seen.join(' ')==='+'+expected[i]+' -'+expected[i],'play mapping',i,seen);
@@ -77,7 +77,7 @@ if(process.argv.includes('--preflight')){console.log('Controller test dependenci
       assert(c.x>.6&&c.forward>.6&&c.lookX<-.7&&c.lookY>.4&&Math.hypot(c.x,c.forward)<=1.00001,'analog');
       testpad.axes.fill(0);
       seen.length=0;hold(6,'play');hold(10,'play');up(6,'play');up(10,'play');
-      assert(seen.join(' ')==='+ShiftLeft -ShiftLeft','sprint dedup',seen);
+      assert(seen.join(' ')==='+PadSprint -PadSprint','sprint dedup',seen);
       seen.length=0;hold(0,'story');frame('play');up(0,'play');
       assert(seen.join(' ')==='+Enter -Enter','story A bleed',seen);
       seen.length=0;tap(3,'story');assert(seen.join(' ')==='+KeyF -KeyF','story skip');

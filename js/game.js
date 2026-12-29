@@ -4,14 +4,15 @@ const $=id=>document.getElementById(id),show=(id,b)=>$(id).hidden=!b,txt=(id,s)=
 const {sin,cos,PI,max,min,hypot,floor}=Math;
 const get=(k,f)=>{try{return JSON.parse(localStorage.getItem('snow-1-'+k))??f}catch{return f}},
  save=(k,v)=>{try{localStorage.setItem('snow-1-'+k,JSON.stringify(v));return true}catch{return false}};
-const opt=Object.assign({quality:0,shadow:true,cinema:true,shake:true,volume:.68,diff:1,perf:false},get('setup',{}));
+const mobile=matchMedia('(pointer:coarse)').matches||/Android/i.test(navigator.userAgent);
+const opt=Object.assign({quality:mobile?1:0,shadow:!mobile,cinema:!mobile,shake:true,volume:.68,diff:1,perf:false},get('setup',{}));
 let checkpoint=null;
 try{checkpoint=SnowRecords.stage(get('checkpoint',null))}catch{}
 let base='home',panel=null,menuIndex=0,view=null,b=null,scene=null;
 const pad=new SnowPad(),hud=new Hud(),keys=new Set(),modes=['说书 · 宽松','好汉 · 标准','死战 · 困难'],places=['草料场','山神庙','陆谦决战'];
 const vols=()=>SFX.mix(opt.volume*(panel?.list==='pause'?.35:1),base==='home'?0:view?.fire||0,b?.fighting&&base==='play'?1:0,view?.inside&&base!=='home'?1:0);
 const sound=id=>{SFX.start();vols();SFX.play(id)};
-let stop=0,slow=0,fire=false,near=false,canLook=false,dying=0,clearedTime=0,walkT=0;
+let stop=0,slow=0,fire=false,near=false,dying=0,clearedTime=0,walkT=0;
 let frameTime=performance.now(),acc=0,walk=0,sideScene=null;
 let breakaway=null;
 const flurry=$('flurry'),ctx=flurry.getContext('2d'),flakes=Array.from({length:170},()=>[Math.random(),Math.random(),Math.random()]);
@@ -24,15 +25,18 @@ function snow(dt){
   ctx.fillStyle='rgba(221,239,255,'+(.16+z*.39)+')';ctx.beginPath();ctx.ellipse(w*f[0],h*f[1],z*1.23,z*2.92,.84,0,PI*2);ctx.fill();
  }
 }
+const touch=new SnowTouch(mobile,look);
 function updateLayers(){
  const hero=base==='home';
  for(let name of ['home','cover','flurry'])show(name,hero);
  show('dialog',base==='story');show('hud',base==='play'&&!breakaway);show('sheet',!!panel);
  show('over',base==='end');show('loading',base==='load');
  document.body.classList.toggle('play',base==='play'&&!panel);
+ touch.show(base==='play'&&!panel&&!breakaway,walk);
+ if((base!=='play'||panel||breakaway)&&document.pointerLockElement)document.exitPointerLock();
  if(!opt.perf||hero)txt('perf','');
 }
-function clearKeys(){keys.clear();canLook=false;if(b){b.queue=null;b.tapGuard=false}}
+function clearKeys(){touch.reset();keys.clear();if(b){b.queue=null;b.tapGuard=false}}
 function mode(v){clearKeys();breakaway=null;show('revelation',false);show('prompt',false);base=v;panel=null;updateLayers()}
 function menus(){return [...$(base==='end'?'endmenu':'menu').querySelectorAll('button')].filter(x=>!x.hidden)}
 function select(i){let m=menus();menuIndex=(i+m.length)%m.length;m.forEach((btn,j)=>btn.classList.toggle('sel',menuIndex===j))}
@@ -107,15 +111,21 @@ function padHelp(atPause){
 }
 function manual(){
  const returnTo=panel?.list==='pause'?pause:close;
- const pairs=[
- ['移动 / 疾跑','W A S D　/　按住 Shift'],['轻击三连 / 重击','鼠标左键 或 J　/　右键 或 K'],
- ['蓄力破阵 / 借力反击','长按 K　/　弹反或完美闪避后按 K'],['格挡 / 弹反','按住 L　/　刀锋将至时轻按 L'],['闪避 / 完美闪避','空格 ＋ 方向　/　贴近命中时闪避'],
+ const pairs=mobile?[
+ ['移动 / 疾跑','拖动左摇杆 / 推至外圈'],['转动视角 / 回正','滑动空白处 / 正'],
+ ['轻击 / 蓄力','连点「枪」 / 长按「重」'],['格挡 / 弹反','按住「挡」 / 刀落前轻点'],
+ ['完美闪避','刀将落时点「闪」，配合摇杆选方向'],['借力还击','弹反或完美闪避后点「重」'],
+ ['破势追击 / 剧情互动','靠近后点「交」'],['温酒 / 回马枪','点「酒」 / 枪势满点「回」'],
+ ['切换目标 / 暂停','切 / Ⅱ']
+ ]:[
+ ['移动 / 疾跑','W A S D　/　按住 Shift'],['轻击三连 / 重击','鼠标左键 或 Z　/　右键 或 X'],
+ ['蓄力破阵 / 借力反击','长按右键或 X　/　反击按 X'],['格挡 / 弹反','按住 F　/　刀锋将至时轻按 F'],['闪避 / 完美闪避','Shift 或空格　/　刀锋将落时闪避'],
  ['破势追击 / 回马枪','E 或重击　/　枪势满时按 Q'],['温酒疗伤','R　·　每战三口，可被打断'],
- ['切换锁定 / 解除或锁定','鼠标中键 或 C　/　T'],['转动视角 / 回正','← → 或按住 Alt 移鼠标　/　V'],
+ ['切换锁定 / 解除或锁定','鼠标中键 或 C　/　T'],['转动视角 / 回正','移动鼠标或 ← →　/　V'],
  ['对白 / 略过此段','点击 或 Enter　/　F'],['暂停 / 枪法谱 / 全屏','Esc　/　Tab　/　F11']
  ];
  modal('枪 法 谱',pairs.map(x=>'<div class="row"><span>'+x[0]+'</span><span>'+x[1]+'</span></div>').join('')+
- '<p class="notes">青条是体力，出枪、闪避和格挡都会消耗。命中、弹反或完美闪避能积攒金色枪势。敌人的金条耗尽后，贴近追击。红色重劈无法格挡，向侧面闪避。</p>',[['返回',returnTo],['手柄操作',()=>padHelp(returnTo===pause)]],returnTo,'manual');
+ '<p class="notes">'+(mobile?'演武时「挡」和「闪」会在出招时机亮起。':'战斗中按 Shift 立即闪避，松键再按可再次闪避。旧键 J、K、L 仍可用。')+'命中、弹反或完美闪避能积攒金色枪势。敌人的金条耗尽后，贴近追击。红色重劈无法格挡，向侧面闪避。</p>',[['返回',returnTo],['手柄操作',()=>padHelp(returnTo===pause)]],returnTo,'manual');
 }
 function settings(){
  const choices=[
@@ -184,7 +194,7 @@ function storyLine(){
  Object.assign(scene,{eye,at,fov,t:0});view.snap=true;
  $('skip').innerHTML=(walk?'直入战斗':'略过此段')+'　<kbd>F</kbd>';
  if(walk===3&&scene.i===1){fire=true;view.shake=.14;SFX.play('flame')}
- $('dialog').getAnimations().forEach(a=>a.cancel());$('dialog').animate([{opacity:.53},{opacity:1}],{duration:230});txt('chapter',chapter);txt('speaker',name);txt('line',line);txt('next',(scene.i+1)+' / '+(sideScene||story[b.cp]).length+'　　　点击 或 Enter 继续　◇');
+ $('dialog').getAnimations().forEach(a=>a.cancel());$('dialog').animate([{opacity:.53},{opacity:1}],{duration:230});txt('chapter',chapter);txt('speaker',name);txt('line',line);txt('next',(scene.i+1)+' / '+(sideScene||story[b.cp]).length+(mobile?'　　轻触继续　◇':'　　　点击 或 Enter 继续　◇'));
  SFX.play('page');
 }
 function advance(skip=false){
@@ -194,7 +204,7 @@ function advance(skip=false){
  if(walk&&sideScene){if(walk===4){load(0,true);return}walk++}
  sideScene=scene=null;mode('play');view.snap=true;near=false;
  if(walk){
-   view.orbit=walk===4?PI:0;
+   view.orbit=walk===4?PI:0;view.pitch=0;view.freeAim=false;
    if(walk===1)hud.toast('往左走，查看倒塌的草厅。');
    if(walk===2)hud.toast('酒葫芦、絮被、花枪……走罢。');
    if(walk===3)SFX.play('door');
@@ -259,7 +269,7 @@ function ending(win){
  txt('endcaption',win?'第一回　·　完':'第 一 回　·　'+places[b.cp]);
  txt('endtitle',win?'雪夜上梁山':'饮恨风雪');
  txt('epilogue',win?'林冲提了花枪，投东便走。\n这一夜，沧州再无看守草料场的林教头。\n前路有柴进的庄院，再往后，便是八百里水泊。':
-  ['出枪时留些体力。等刀将落，再按 L 弹反。','夹击时先对付富安。按 C 切换目标，留意差拨的重劈。','红色重劈要向侧面闪。弹反两三次，贴近按 E 追击。'][b.cp]);
+  ['出枪时留些体力。等刀将落，再按 F 弹反。','夹击时先对付富安。按 C 切换目标，留意差拨的重劈。','红色重劈要向侧面闪。弹反两三次，贴近按 E 追击。'][b.cp]);
  const s=b.stats;txt('summary','交手 '+timeStr(s.elapsed)+'　｜　弹反 '+s.deflects+'　｜　完美闪避 '+s.dodges+'　｜　最高 '+s.combo+' 连　｜　倒下 '+s.falls+' 次');
  const nav=$('endmenu');nav.replaceChildren();
  if(b.trial){
@@ -284,7 +294,7 @@ function event(id,a,data){
    let dir=a.yaw+(a.x>0?-.86:.86);
    // Put the camera toward the middle of the yard near a boundary.
    if(Math.hypot(a.x,a.z)>8.2)dir=Math.atan2(-dx*Math.abs(a.x),-dz*Math.abs(a.z))+.23;
-   breakaway={a,t:0,dir};show('revelation',true);show('hud',false);view.snap=true;clearKeys()
+   breakaway={a,t:0,dir};touch.show(false);show('revelation',true);show('hud',false);view.snap=true;clearKeys()
   }
  }
  view.event(id,a,data);
@@ -304,7 +314,7 @@ function event(id,a,data){
 }
 function toggleLock(cycle){
  let other=cycle?b.closest(17,b.lock):b.lock?null:b.closest(17);
- b.lock=other||(cycle?b.closest(17):null);if(!b.lock)view.orbit=0;SFX.play('click')
+ b.lock=other||(cycle?b.closest(17):null);view.freeAim=false;view.pitch=0;SFX.play('click')
 }
 function doAction(id){
  if(base!=='play'||panel||!b.p.alive||breakaway)return;
@@ -322,7 +332,7 @@ function doAction(id){
  if(id==='finish'&&near){load(1);return}
  b.queueAction(id,id==='dodge'?input(0):null)
 }
-const mapping={KeyJ:'light',KeyK:'heavy',KeyE:'finish',KeyR:'heal',Space:'dodge',KeyQ:'skill'};
+const mapping={KeyZ:'light',KeyX:'heavy',ShiftLeft:'dodge',ShiftRight:'dodge',KeyJ:'light',KeyK:'heavy',KeyE:'finish',KeyR:'heal',Space:'dodge',KeyQ:'skill'};
 window.addEventListener('keydown',e=>{
  const k=e.code;
  if(k==='F11'){e.preventDefault();if(!e.repeat)full();return}
@@ -346,32 +356,46 @@ window.addEventListener('keydown',e=>{
  if(breakaway){if(k==='KeyF'||k==='Enter')breakaway.t=1.76;return}
  if(walk&&k==='KeyF'){load(0,true);return}
  if(!walk&&(k==='KeyC'||k==='KeyT'))toggleLock(k==='KeyC');
- if(k==='KeyV'){view.orbit=walk===4?PI:0;view.pitch=0}
- if(k==='AltLeft'||k==='AltRight')canLook=true;
- keys.add(k);if(k==='KeyL'&&b&&!walk)b.tapGuard=true;if(mapping[k])doAction(mapping[k])
+ if(k==='KeyV'){view.freeAim=false;if(!b.lock)view.orbit=walk===4?PI:0;view.pitch=0}
+ keys.add(k);if((k==='KeyL'||k==='KeyF')&&b&&!walk)b.tapGuard=true;if(mapping[k]&&(!k.startsWith('Shift')||b.fighting))doAction(mapping[k])
 });
-window.addEventListener('keyup',e=>{keys.delete(e.code);if(e.code.startsWith('Alt'))canLook=false});
+window.addEventListener('keyup',e=>{keys.delete(e.code)});
 window.addEventListener('blur',()=>{clearKeys();if(!panel&&base==='play'&&b.p.alive)pause()});
 document.addEventListener('visibilitychange',()=>{if(document.hidden&&base==='play'&&!panel)pause()});
 window.addEventListener('contextmenu',e=>e.preventDefault());
+// Free camera does not discard the selected combat target. V restores auto-framing.
+function look(dx,dy){
+ if(base!=='play'||panel||breakaway||!b?.p.alive||(!dx&&!dy))return;
+ if(dx)view.freeAim=true;
+ view.orbit=Battle.wrap(view.orbit+dx*.005);
+ view.pitch=min(2.1,max(-.65,view.pitch+dy*.007));
+}
 window.addEventListener('mousedown',e=>{
- if(base!=='play'||panel||walk)return;e.preventDefault();
+ if(base!=='play'||panel||breakaway||e.target!==$('stage')||e.sourceCapabilities?.firesTouchEvents)return;
+ e.preventDefault();
+ if(!document.pointerLockElement&&!mobile){
+  try{$('stage').requestPointerLock?.()?.catch(()=>{})}catch{}
+ }
+ if(walk)return;
  if(e.button===0)doAction('light');else if(e.button===2){keys.add('Mouse2');doAction('heavy')}else if(e.button===1)toggleLock(true)
+});
+let hadPointer=false;
+document.addEventListener('pointerlockchange',()=>{
+ const locked=document.pointerLockElement===$('stage');
+ if(locked&&(panel||base!=='play'))document.exitPointerLock();
+ if(!locked&&hadPointer&&!panel&&base==='play'&&!breakaway)pause();
+ hadPointer=locked;
 });
 window.addEventListener('mouseup',e=>{if(e.button===2)keys.delete('Mouse2')});
 window.addEventListener('mousemove',e=>{
- if(base==='play'&&!panel&&!b.lock&&canLook&&!view.inside){
-  view.orbit+=e.movementX*.006;view.pitch=min(2.1,max(-.65,view.pitch+e.movementY*.009));
- }
+ if(!e.sourceCapabilities?.firesTouchEvents&&(document.pointerLockElement||e.target===$('stage')))look(e.movementX,e.movementY)
 });
 function input(dt){
- const k=id=>+keys.has(id);if(!b.lock&&!view.inside)view.orbit+=dt*(k('ArrowRight')-k('ArrowLeft'))*2.39;
- if(!b.lock&&!view.inside&&pad.connected){
-  view.orbit+=pad.lookX*dt*3.4;view.pitch=max(-.65,min(2.1,view.pitch+pad.lookY*dt*1.92))
- }
- let f=k('KeyW')-k('KeyS')+(pad.forward||0),s=k('KeyD')-k('KeyA')+(pad.x||0),d=max(1,hypot(f,s));
+ const k=id=>+keys.has(id),axis=k('ArrowRight')-k('ArrowLeft');
+ if(axis||pad.connected&&(pad.lookX||pad.lookY))look(dt*(axis*478+(pad.lookX||0)*680),dt*(pad.lookY||0)*274);
+ let f=k('KeyW')-k('KeyS')+(pad.forward||0)+touch.forward,s=k('KeyD')-k('KeyA')+(pad.x||0)+touch.x,d=max(1,hypot(f,s));
  let a=view.orbit;
- return {x:(sin(a)*f+cos(a)*s)/d,z:(sin(a)*s-cos(a)*f)/d,guard:k('KeyL'),heavy:k('KeyK')||k('Mouse2'),sprint:k('ShiftLeft')||k('ShiftRight')}
+ return {x:(sin(a)*f+cos(a)*s)/d,z:(sin(a)*s-cos(a)*f)/d,guard:k('KeyF')||k('KeyL'),heavy:k('KeyX')||k('KeyK')||k('Mouse2'),sprint:k('ShiftLeft')||k('ShiftRight')||k('PadSprint')||touch.sprint}
 }
 function stroll(dt){
  const p=b.p,k=input(dt);b.time+=dt;p.step(dt);
@@ -388,6 +412,12 @@ function stroll(dt){
 }
 function insideCamera(){
  const x=b.p.x,z=b.p.z;
+ if(view.freeAim||view.pitch){
+  const a=view.orbit,s=sin(a),c=cos(a);
+  const towardWall=(p,v,low,high)=>v>0?(high-p)/v:v<0?(low-p)/v:Infinity;
+  const d=max(.34,min(2.85,towardWall(x,-s,-2.84,2.84),towardWall(z,c,-2.61,3.58)));
+  return {eye:[x-s*d,1.89+view.pitch*.38,z+c*d],at:[x+s,1.47-view.pitch*.29,z-c],fov:62}
+ }
  return walk===3?{eye:[.73+x*.57,2.12,3.94],at:[x*.84,1.47,min(z-.5,-1.3)],fov:55}:
  {eye:[-.81+x*.58,2.04,-2.98],at:[x*.78,1.27,max(z+.88,1.53)],fov:59}
 }
@@ -406,7 +436,7 @@ function tick(dt){
  if(b.cp===0){
   if(b.fighting&&!fire){fire=true;SFX.play('flame');hud.toast('火起！　纵火贼就在前头',2.86)}
   if(b.cleared){
-   if(!walkT){view.orbit=0;view.pitch=0;hud.toast('陆谦他们还在庙前，回身截住他们！',3.1)}
+   if(!walkT){view.orbit=0;view.pitch=0;view.freeAim=false;hud.toast('陆谦他们还在庙前，回身截住他们！',3.1)}
    walkT+=dt;near=b.p.z<=11.8;
   }
  }else if(b.cleared){
@@ -441,7 +471,7 @@ function frame(ts){
  if(base==='end'||breakaway)return;
  const shot=scene?{...scene,eye:[scene.eye[0]+.24*sin(scene.t*.36),scene.eye[1],scene.eye[2]-.15*sin(scene.t*.5)]}:null;
  view.render(b,dt*max(.32,speed),fire?1:0,shot||(view.inside?insideCamera():null));
- if(base==='play')hud.update(b,view,dt,near,walk);
+ if(base==='play'){hud.update(b,view,dt,near,walk);touch.update(b,walk,near)}
  view.measure(dt);vols();
  if(opt.perf)txt('perf',view.fps+' FPS　'+view.canvas.width+' × '+view.canvas.height)
 }
