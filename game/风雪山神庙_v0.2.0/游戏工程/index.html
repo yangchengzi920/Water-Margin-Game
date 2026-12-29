@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="zh-CN">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>水浒 · 风雪山神庙</title>
+<link rel="icon" href="assets/shrine.ico"><link rel="stylesheet" href="style.css"><link rel="stylesheet" href="finish.css">
+</head>
+<body>
+<canvas id="stage"></canvas>
+<div id="sceneFx"><div id="damage"></div><div id="flash"></div></div>
+<div id="hud" hidden>
+ <div id="marks"></div>
+ <div id="objective"><small>第一回　·　沧州</small><div id="task"></div><p id="remaining"></p></div>
+ <div id="stats">
+  <div class="emblem"><b>林</b></div>
+  <div class="meters">
+   <div class="name">豹子头　林冲 <small id="hpvalue"></small></div>
+   <div class="bar hp"><i id="hpghost"></i><i id="hp"></i></div><div class="bar qi"><i id="qi"></i></div>
+   <div id="focus"><span></span><span></span><span></span></div>
+  </div>
+ </div>
+ <div id="moves"><div><kbd>R</kbd><span id="pots"></span></div><div id="skill"><kbd>Q</kbd> 回马枪</div></div>
+ <div id="boss" hidden><div id="bname"></div><div class="bar bossbar"><i id="bossghost"></i><i id="bosshp"></i></div><div class="bar poise"><i id="bossp"></i></div></div>
+ <div id="guide"></div><div id="signal" hidden></div><div id="prompt" hidden></div><div id="toast"></div>
+ <div id="chain"></div><div id="peek"><kbd>Tab</kbd> 招式　 <kbd>Esc</kbd> 暂停</div>
+</div>
+<div id="dialog" hidden><div id="chapter"></div><div class="script"><div id="speaker"></div><div id="line"></div><div id="next"></div></div><button id="skip">略过此段　<kbd>F</kbd></button></div>
+<div id="revelation" hidden><div><em>虞　候</em><strong>陆谦</strong><span>火　尽　断　义</span></div><small>“今夜若放你走，回京死的就是我。”</small></div>
+<div id="cover"></div>
+<canvas id="flurry"></canvas>
+<main id="home">
+ <div id="logotype"><div class="byline"><i></i>水　浒　传<i></i></div>
+ <h1>风雪山神庙<span>壹<br>回</span></h1>
+ <div class="legend">林 教 头 风 雪 山 神 庙　　陆 虞 候 火 烧 草 料 场</div></div>
+ <nav id="menu"><button id="continue" hidden>续 上 前 缘</button><button id="new">踏 雪 入 关</button><button id="practice">演 武 场</button><button id="manual">枪 法 谱</button><button id="codex">人 物 志</button><button id="options">游 戏 设 置</button></nav>
+ <div id="corner">沧州　·　草料场</div><div id="homeHelp">↑ ↓　选择　　 <kbd>Enter</kbd>　确认　　 <kbd>F11</kbd>　全屏</div>
+</main>
+<section id="sheet" hidden><article><header id="panelTitle"></header><div id="detail"></div><div id="actions"></div></article></section>
+<div id="over" hidden><div><small id="endcaption"></small><h2 id="endtitle"></h2><p id="epilogue"></p><div id="summary"></div><nav id="endmenu"></nav></div></div>
+<div id="perf"></div><div id="loading" hidden>风 雪 渐 紧　·　请 稍 候</div>
+<div id="error" hidden></div>
+<script>window.addEventListener('error',e=>{const o=document.getElementById('error');o.hidden=false;o.textContent='未能正常运行。请用启用硬件加速的桌面 Chrome 打开完整游戏目录中的 index.html。\n'+(e.message||'资源加载失败')+' '+(e.lineno||'')},true)</script>
+<script src="lib/three.js"></script><script src="js/fx-audio.js"></script><script src="js/world.js"></script><script src="js/actors.js"></script><script src="js/shrine.js"></script><script src="js/weather.js"></script><script src="js/impact.js"></script><script src="js/cinema.js"></script><script src="js/view.js"></script><script src="js/battle.js"></script><script src="js/school.js"></script><script src="js/hud.js"></script><script src="js/chronicle.js"></script><script src="js/pad.js"></script><script src="js/records.js"></script><script src="js/game.js"></script>
+</body></html>
