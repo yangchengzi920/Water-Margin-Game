@@ -20,6 +20,7 @@
   return {checkpoint,lessons,trialTime,hero:d.hero||!!checkpoint?.won};
  }
  function download(data){
+  if(window.SnowAndroid?.exportSave){window.SnowAndroid.exportSave(JSON.stringify(data,null,2));return}
   const blob=new Blob([JSON.stringify(data,null,2)],{type:'application/json'});
   const a=document.createElement('a');a.href=URL.createObjectURL(blob);
   a.download='风雪山神庙_存档_'+new Date().toISOString().slice(0,10)+'.json';a.click();
