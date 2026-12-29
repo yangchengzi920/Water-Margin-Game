@@ -4,13 +4,14 @@ const $=id=>document.getElementById(id),show=(id,b)=>$(id).hidden=!b,txt=(id,s)=
 const {sin,cos,PI,max,min,hypot,floor}=Math;
 const get=(k,f)=>{try{return JSON.parse(localStorage.getItem('snow-1-'+k))??f}catch{return f}},
  save=(k,v)=>{try{localStorage.setItem('snow-1-'+k,JSON.stringify(v));return true}catch{return false}};
-const opt=Object.assign({quality:0,shadow:true,shake:true,volume:.68,diff:1,perf:false},get('setup',{}));
+const opt=Object.assign({quality:0,shadow:true,cinema:true,shake:true,volume:.68,diff:1,perf:false},get('setup',{}));
 let checkpoint=get('checkpoint',null),base='home',panel=null,menuIndex=0,view=null,b=null,scene=null;
-const hud=new Hud(),keys=new Set(),modes=['说书 · 宽松','好汉 · 标准','死战 · 困难'],places=['草料场','山神庙','陆谦决战'];
-const vols=()=>SFX.mix(opt.volume*(panel?.list==='pause'?.35:1),base==='home'?0:view?.fire||0,b?.fighting&&base==='play'?1:0);
+const pad=new SnowPad(),hud=new Hud(),keys=new Set(),modes=['说书 · 宽松','好汉 · 标准','死战 · 困难'],places=['草料场','山神庙','陆谦决战'];
+const vols=()=>SFX.mix(opt.volume*(panel?.list==='pause'?.35:1),base==='home'?0:view?.fire||0,b?.fighting&&base==='play'?1:0,view?.inside&&base!=='home'?1:0);
 const sound=id=>{SFX.start();vols();SFX.play(id)};
 let stop=0,slow=0,fire=false,near=false,canLook=false,dying=0,clearedTime=0,walkT=0;
 let frameTime=performance.now(),acc=0,walk=0,sideScene=null;
+let breakaway=null;
 const flurry=$('flurry'),ctx=flurry.getContext('2d'),flakes=Array.from({length:170},()=>[Math.random(),Math.random(),Math.random()]);
 function resize(){flurry.width=innerWidth;flurry.height=innerHeight;view?.resize()}
 resize();window.addEventListener('resize',resize);
@@ -24,30 +25,67 @@ function snow(dt){
 function updateLayers(){
  const hero=base==='home';
  for(let name of ['home','cover','flurry'])show(name,hero);
- show('dialog',base==='story');show('hud',base==='play');show('sheet',!!panel);
+ show('dialog',base==='story');show('hud',base==='play'&&!breakaway);show('sheet',!!panel);
  show('over',base==='end');show('loading',base==='load');
  document.body.classList.toggle('play',base==='play'&&!panel);
  if(!opt.perf||hero)txt('perf','');
 }
-function clearKeys(){keys.clear();canLook=false;if(b)b.queue=null}
-function mode(v){clearKeys();show('prompt',false);base=v;panel=null;updateLayers()}
+function clearKeys(){keys.clear();canLook=false;if(b){b.queue=null;b.tapGuard=false}}
+function mode(v){clearKeys();breakaway=null;show('revelation',false);show('prompt',false);base=v;panel=null;updateLayers()}
 function menus(){return [...$(base==='end'?'endmenu':'menu').querySelectorAll('button')].filter(x=>!x.hidden)}
 function select(i){let m=menus();menuIndex=(i+m.length)%m.length;m.forEach((btn,j)=>btn.classList.toggle('sel',menuIndex===j))}
 function button(node,label,callback){
  const x=document.createElement('button');x.textContent=label;x.onclick=()=>{sound('click');callback()};node.append(x);return x
 }
 function home(){
- mode('home');show('continue',!!checkpoint);if(checkpoint)txt('continue',checkpoint.won?'再 战 陆 谦':'续 上 前 缘');select(0);vols();
+ mode('home');$('menu').classList.toggle('saved',!!checkpoint);show('continue',!!checkpoint);if(checkpoint)txt('continue',checkpoint.won?'再 战 陆 谦':'续 上 前 缘');select(0);vols();
 }
 for(let id of ['menu','endmenu'])$(id).addEventListener('pointerover',e=>{
  const i=menus().indexOf(e.target);if(i>=0&&i!==menuIndex){select(i);SFX.play('click')}
 });
 $('new').onclick=()=>{sound('click');if(checkpoint&&!checkpoint.won&&(checkpoint.cp>0||checkpoint.walk>1))confirmNew();else start(0,false)};
 $('continue').onclick=()=>{sound('click');start(checkpoint.cp,true)};
+let turnFolio;
+function chronicle(){turnFolio=openChronicle(modal,back)}
+$('codex').onclick=()=>{sound('page');chronicle()};
+$('practice').onclick=()=>{sound('page');practiceMenu()};
+function practiceMenu(){
+ const cleared=get('lessons',0);
+ let body='<div class="lessons">'+Training.lessons.map(([name,title],i)=>'<button class="lessonJump" data-lesson="'+i+'"><span>'+name+'</span>'+title+'<i>'+((cleared&(1<<i))?'已习':'')+'</i></button>').join('')+'</div>';
+ let won=get('hero',false);
+ body+='<p class="notes">可任选一式起练。演武期间不会倒下，也不会改写本回存档。'+(won?'':'通关后可在这里挑战「一命断义」。')+'</p>';
+ const buttons=[['从头演练',()=>beginPractice(0)],['返回',close]];
+ if(won)buttons.splice(1,0,['一命断义',challenge]);
+ modal('雪 中 演 武',body,buttons,close,'practice');
+ document.querySelectorAll('.lessonJump').forEach(el=>el.onclick=()=>{sound('click');beginPractice(+el.dataset.lesson)});
+}
+function beginPractice(i){
+ mode('load');requestAnimationFrame(()=>requestAnimationFrame(()=>{
+   if(!view)view=new SnowView($('stage'),opt);
+   view.applySettings();b=new Training(event,opt.diff);preparePractice(i)
+ }))
+}
+function preparePractice(i){
+ b.begin(i);b.done=false;view.indoors(false);view.clear();view.fire=0;
+ walk=stop=slow=acc=dying=clearedTime=walkT=0;sideScene=scene=null;fire=near=false;
+ hud.clear();mode('play');hud.toast('第'+('一二三四五六'[i])+'式　·　'+b.challenge[0]);frameTime=performance.now();
+}
+function donePractice(){
+ mode('end');SFX.play('victory');txt('endcaption','演 武 场　·　六 式');txt('endtitle','枪法入门');
+ txt('epilogue','点、崩、挑、拨，收放自如。\\n记住那一闪的刀光，到雪地里试试身手。');
+ txt('summary','已习 '+(get('lessons',0).toString(2).split('1').length-1)+' / 6 式　｜　弹反 '+b.stats.deflects+'　｜　完美闪避 '+b.stats.dodges);
+ const nav=$('endmenu');nav.replaceChildren();button(nav,'返 回 题 页',home);button(nav,'重 练 六 式',()=>beginPractice(0));select(0);
+}
+function challenge(){
+ mode('load');requestAnimationFrame(()=>requestAnimationFrame(()=>{
+  if(!view)view=new SnowView($('stage'),opt);
+  b=new Battle(event,2);b.trial=true;load(2,true);hud.toast('一命断义　·　一击即败',3.5)
+ }))
+}
 $('manual').onclick=()=>{sound('page');manual()};
 $('options').onclick=()=>{sound('page');settings()};
 function modal(title,body,buttons,back,list=''){
- clearKeys();panel={back,list};txt('panelTitle',title);$('detail').innerHTML=body;$('actions').replaceChildren();
+ clearKeys();panel={back,list};$('sheet').dataset.list=list;txt('panelTitle',title);$('detail').innerHTML=body;$('actions').replaceChildren();
  for(let [key,fn] of buttons)button($('actions'),key,fn);
  $('actions').firstChild?.classList.add('accent');updateLayers();vols();
 }
@@ -57,38 +95,42 @@ function confirmNew(){
 }
 function pause(){
  if(base!=='play'&&base!=='story')return;
- modal('雪　歇','第 一 回　·　'+places[b.cp]+'　 /　 '+modes[opt.diff],
- [['继续',close],['枪法谱',manual],['设置',settings],[walk?'重走序幕':'重试此战',retry],['返回题页',home]],close,'pause')
+ modal('雪　歇',b.practice?'雪中演武　·　'+b.challenge[1]:b.trial?'一命断义　·　死战':'第 一 回　·　'+places[b.cp]+'　 /　 '+modes[opt.diff],
+ [['继续',close],['枪法谱',manual],['人物志',chronicle],['设置',settings],[b.practice?'重练本式':walk?'重走序幕':'重试此战',retry],['返回题页',home]],close,'pause')
 }
 function back(){base==='home'?close():pause()}
+function padHelp(atPause){
+ const controls=[['移动 / 转动视角','左摇杆 / 右摇杆'],['轻击 / 蓄力重击','X / 按住 Y'],['格挡 / 闪避','LB / B'],['疾跑 / 饮酒','按住 LT 或 L3 / 十字键 ↑'],['回马枪 / 追击','RB / A'],['切换目标 / 锁定','RT / R3'],['交互 / 略过','A / 十字键 ↓'],['枪法谱 / 暂停','View / Menu']];
+ modal('手 柄 操 作',controls.map(x=>'<div class="row"><span>'+x[0]+'</span><span>'+x[1]+'</span></div>').join('')+'<p class="notes">按任意键唤醒标准布局手柄。菜单用十字键选择，A 确认，B 返回。'+(pad.connected?'已连接手柄。':'尚未检测到手柄。')+'</p>',[['返回',atPause?pause:close]],atPause?pause:close,'manual')
+}
 function manual(){
  const returnTo=panel?.list==='pause'?pause:close;
  const pairs=[
  ['移动 / 疾跑','W A S D　/　按住 Shift'],['轻击三连 / 重击','鼠标左键 或 J　/　右键 或 K'],
- ['格挡 / 弹反','按住 L　/　刀锋将至时轻按 L'],['闪避 / 完美闪避','空格 ＋ 方向　/　贴近命中时闪避'],
+ ['蓄力破阵 / 借力反击','长按 K　/　弹反或完美闪避后按 K'],['格挡 / 弹反','按住 L　/　刀锋将至时轻按 L'],['闪避 / 完美闪避','空格 ＋ 方向　/　贴近命中时闪避'],
  ['破势追击 / 回马枪','E 或重击　/　枪势满时按 Q'],['温酒疗伤','R　·　每战三口，可被打断'],
  ['切换锁定 / 解除或锁定','鼠标中键 或 C　/　T'],['转动视角 / 回正','← → 或按住 Alt 移鼠标　/　V'],
  ['对白 / 略过此段','点击 或 Enter　/　F'],['暂停 / 枪法谱 / 全屏','Esc　/　Tab　/　F11']
  ];
  modal('枪 法 谱',pairs.map(x=>'<div class="row"><span>'+x[0]+'</span><span>'+x[1]+'</span></div>').join('')+
- '<p class="notes">青条是体力，出枪、闪避和格挡都会消耗。命中、弹反或完美闪避能积攒金色枪势。敌人的金条耗尽后，贴近追击。红色重劈无法格挡，向侧面闪避。</p>',[['返回',returnTo]],returnTo,'manual');
+ '<p class="notes">青条是体力，出枪、闪避和格挡都会消耗。命中、弹反或完美闪避能积攒金色枪势。敌人的金条耗尽后，贴近追击。红色重劈无法格挡，向侧面闪避。</p>',[['返回',returnTo],['手柄操作',()=>padHelp(returnTo===pause)]],returnTo,'manual');
 }
 function settings(){
  const choices=[
  ['diff','难度',modes],['quality','画质',['自动调整','流畅 · 1152','精细 · 2560','均衡 · 1680']],
- ['shadow','实时阴影',['关闭','开启']],['shake','命中震动',['关闭','开启']],['perf','显示帧率',['关闭','开启']]
+ ['shadow','实时阴影',['关闭','开启']],['cinema','光影增强',['关闭','开启']],['shake','命中震动',['关闭','开启']],['perf','显示帧率',['关闭','开启']]
  ];
  const row=(id,label)=>'<div class="row"><span>'+label+'</span><button id="'+id+'"></button></div>';
  modal('游 戏 设 置',choices.map(([k,s])=>row('o'+k,s)).join('')+
  '<div class="row"><span>音量　<small id="vol"></small></span><input aria-label="音量" type="range" id="volume" max="100"></div>'+
- '<div class="notes">画质数字为渲染宽度上限。流畅档关闭实时阴影。<br>当前设备　'+(view?view.gpu.replace('ANGLE (','').split(' Direct3D')[0].slice(0,65):'进入关卡后显示')+'</div>',
+ '<div class="notes">画质数字为渲染宽度上限。流畅档关闭实时阴影和光影增强。<br>当前设备　'+(view?view.gpu.replace('ANGLE (','').split(' Direct3D')[0].slice(0,65):'进入关卡后显示')+'</div>',
  [['返回',back],['切换全屏',full]],back,'settings');
  for(let [k,,sel] of choices){
   const update=()=>txt('o'+k,'‹　'+sel[+opt[k]]+'　›');
   update();$('o'+k).onclick=()=>{
    opt[k]=typeof opt[k]==='boolean'?!opt[k]:(opt[k]+1)%sel.length;update();sound('click');
    if(k==='quality'||k==='shadow')view?.applySettings();
-   if(b)b.mode=opt.diff;
+   if(b&&!b.trial)b.mode=opt.diff;
    save('setup',opt);updateLayers()
   }
  }
@@ -140,7 +182,7 @@ function storyLine(){
  Object.assign(scene,{eye,at,fov,t:0});view.snap=true;
  $('skip').innerHTML=(walk?'直入战斗':'略过此段')+'　<kbd>F</kbd>';
  if(walk===3&&scene.i===1){fire=true;view.shake=.14;SFX.play('flame')}
- txt('chapter',chapter);txt('speaker',name);txt('line',line);txt('next',(scene.i+1)+' / '+(sideScene||story[b.cp]).length+'　　　点击 或 Enter 继续　◇');
+ $('dialog').getAnimations().forEach(a=>a.cancel());$('dialog').animate([{opacity:.53},{opacity:1}],{duration:230});txt('chapter',chapter);txt('speaker',name);txt('line',line);txt('next',(scene.i+1)+' / '+(sideScene||story[b.cp]).length+'　　　点击 或 Enter 继续　◇');
  SFX.play('page');
 }
 function advance(skip=false){
@@ -153,7 +195,7 @@ function advance(skip=false){
    view.orbit=walk===4?PI:0;
    if(walk===1)hud.toast('往左走，查看倒塌的草厅。');
    if(walk===2)hud.toast('酒葫芦、絮被、花枪……走罢。');
-   if(walk===3)SFX.play('smash');
+   if(walk===3)SFX.play('door');
    if(walk===4)hud.toast('草料场起火了！外头有人说话。');
    writeSave();
    return
@@ -168,10 +210,14 @@ function advance(skip=false){
 $('dialog').onclick=()=>advance();
 $('skip').onclick=e=>{e.stopPropagation();advance(true)};
 function writeSave(won=false){
+ if(b.practice||b.trial)return true;
+ if(won)save('hero',true);
  checkpoint={cp:b.cp,walk,won,stats:{...b.stats}};return save('checkpoint',checkpoint)
 }
 function load(cp,skip=false){
- b.mode=opt.diff;b.load(cp);walk=cp===0&&!skip?1:0;
+ b.mode=b.trial?2:opt.diff;b.load(cp);
+ if(b.trial){b.p.hp=b.p.maxhp=1;b.wine=0}
+ walk=cp===0&&!skip?1:0;
  view.indoors(false);sideScene=null;
  if(walk)b.foes=[];
  stop=slow=acc=dying=clearedTime=walkT=0;fire=cp>0;near=false;
@@ -202,7 +248,7 @@ function start(cp,fromSave){
   }catch(err){show('loading',false);show('error',true);txt('error','启动失败，请检查 Chrome 硬件加速和游戏文件是否完整。\n'+err.message);console.error(err.stack)}
  }));
 }
-function retry(){load(b.cp,!walk)}
+function retry(){if(b.practice)preparePractice(b.idx);else load(b.cp,!walk)}
 function timeStr(t){return floor(t/60)+' 分 '+floor(t%60)+' 秒'}
 function ending(win){
  mode('end');SFX.play(win?'victory':'defeat');
@@ -214,6 +260,13 @@ function ending(win){
   ['出枪时留些体力。等刀将落，再按 L 弹反。','夹击时先对付富安。按 C 切换目标，留意差拨的重劈。','红色重劈要向侧面闪。弹反两三次，贴近按 E 追击。'][b.cp]);
  const s=b.stats;txt('summary','交手 '+timeStr(s.elapsed)+'　｜　弹反 '+s.deflects+'　｜　完美闪避 '+s.dodges+'　｜　最高 '+s.combo+' 连　｜　倒下 '+s.falls+' 次');
  const nav=$('endmenu');nav.replaceChildren();
+ if(b.trial){
+  let best=get('trialTime',0);if(win&&(!best||s.elapsed<best)){best=s.elapsed;save('trialTime',best)}
+  txt('endcaption','一命断义　·　演武场');txt('endtitle',win?'片雪不沾':'一招之失');
+  txt('epilogue',win?'一杆花枪，一身清白。风雪从此身后去。':'死战难度，仅一滴气血。红刀侧闪，金刀借力。');
+  if(best)txt('summary','本次 '+timeStr(s.elapsed)+'　｜　最佳 '+timeStr(best)+'　｜　弹反 '+s.deflects+' 次');
+  button(nav,'重 试 挑 战',challenge);button(nav,'返 回 题 页',home);select(0);return
+ }
  button(nav,win?'重 走 此 回':'再 战 此 处',win?()=>start(0,false):retry);
  if(win)button(nav,'再 战 陆 谦',()=>start(2,false));
  button(nav,'返 回 题 页',home);select(0)
@@ -221,22 +274,38 @@ function ending(win){
 function event(id,a,data){
  if(id==='signal'){hud.signal(data);return}
  if(id==='hint'){hud.toast(data,1.32);return}
- if(id==='rage'){hud.toast('陆谦攻势骤急　·　小心连招',2.28);SFX.play('boss')}
+ if(id==='counter'){SFX.play('thrust');hud.white=.12}
+ if(id==='rage'){
+  hud.toast('陆谦攻势骤急　·　小心连招',2.28);SFX.play('boss');
+  if(!b.trial&&opt.shake&&b.p.alive){
+   const dx=Math.sign(a.x||.1),dz=Math.sign(a.z||1);
+   let dir=a.yaw+(a.x>0?-.86:.86);
+   // Put the camera toward the middle of the yard near a boundary.
+   if(Math.hypot(a.x,a.z)>8.2)dir=Math.atan2(-dx*Math.abs(a.x),-dz*Math.abs(a.z))+.23;
+   breakaway={a,t:0,dir};show('revelation',true);show('hud',false);view.snap=true;clearKeys()
+  }
+ }
  view.event(id,a,data);
+ if(pad.connected&&opt.shake){
+  if(id==='parry'||id==='shatter')pad.rumble(.85,125);
+  if(id==='cut')pad.rumble(data.critical?.62:.3,data.critical?83:48);
+  if(id==='hurt')pad.rumble(.8,141);
+  if(id==='perfect')pad.rumble(.27,69)
+ }
  let pan=max(-.85,min(.85,(a.x-b.p.x)*.12));
  if(id==='cut'){hud.damage(a,data);stop=max(stop,data.critical?.079:.042);if(data.critical)SFX.play('enemyHurt',pan)}
  if(id==='hurt'){hud.red=.92;stop=.068}
- if(id==='perfect'){slow=.52;hud.white=.16;SFX.play('dash')}
+ if(id==='perfect'){slow=.52;hud.white=.16}
  if(id==='shatter'||id==='parry'){hud.white=.35;stop=.104;slow=.22}
  if(id==='fall'&&a.kind==='lu'){slow=1.02;hud.white=.22}
- SFX.play(id,pan)
+ SFX.play(id==='warn'&&a.action==='slam'?'windup':id,pan)
 }
 function toggleLock(cycle){
  let other=cycle?b.closest(17,b.lock):b.lock?null:b.closest(17);
  b.lock=other||(cycle?b.closest(17):null);if(!b.lock)view.orbit=0;SFX.play('click')
 }
 function doAction(id){
- if(base!=='play'||panel||!b.p.alive)return;
+ if(base!=='play'||panel||!b.p.alive||breakaway)return;
  if(walk){
   if(id==='finish'&&near){
    const p=b.p;
@@ -249,13 +318,14 @@ function doAction(id){
   return
  }
  if(id==='finish'&&near){load(1);return}
- b.queueAction(id)
+ b.queueAction(id,id==='dodge'?input(0):null)
 }
 const mapping={KeyJ:'light',KeyK:'heavy',KeyE:'finish',KeyR:'heal',Space:'dodge',KeyQ:'skill'};
 window.addEventListener('keydown',e=>{
  const k=e.code;
  if(k==='F11'){e.preventDefault();if(!e.repeat)full();return}
  if(panel){
+  if(panel.list==='chronicle'&&['ArrowRight','ArrowLeft'].includes(k)){e.preventDefault();if(!e.repeat)turnFolio(k==='ArrowLeft'?-1:1);return}
   if(k==='Escape'||k==='Tab'&&panel.list==='manual'){e.preventDefault();if(!e.repeat)panel.back()}
   else if(k==='Enter'&&document.activeElement?.closest('#sheet')===null&&!e.repeat){e.preventDefault();$('actions').firstChild?.click()}
   return
@@ -271,11 +341,12 @@ window.addEventListener('keydown',e=>{
  if(k==='Escape'||k==='KeyP'){pause();return}
  if(base==='story'){if(k==='KeyF')advance(true);else if(['Space','Enter','KeyE'].includes(k))advance();return}
  if(k==='Tab'){manual();return}
+ if(breakaway){if(k==='KeyF'||k==='Enter')breakaway.t=1.76;return}
  if(walk&&k==='KeyF'){load(0,true);return}
  if(!walk&&(k==='KeyC'||k==='KeyT'))toggleLock(k==='KeyC');
  if(k==='KeyV'){view.orbit=walk===4?PI:0;view.pitch=0}
  if(k==='AltLeft'||k==='AltRight')canLook=true;
- keys.add(k);if(mapping[k])doAction(mapping[k])
+ keys.add(k);if(k==='KeyL'&&b&&!walk)b.tapGuard=true;if(mapping[k])doAction(mapping[k])
 });
 window.addEventListener('keyup',e=>{keys.delete(e.code);if(e.code.startsWith('Alt'))canLook=false});
 window.addEventListener('blur',()=>{clearKeys();if(!panel&&base==='play'&&b.p.alive)pause()});
@@ -283,8 +354,9 @@ document.addEventListener('visibilitychange',()=>{if(document.hidden&&base==='pl
 window.addEventListener('contextmenu',e=>e.preventDefault());
 window.addEventListener('mousedown',e=>{
  if(base!=='play'||panel||walk)return;e.preventDefault();
- if(e.button===0)doAction('light');else if(e.button===2)doAction('heavy');else if(e.button===1)toggleLock(true)
+ if(e.button===0)doAction('light');else if(e.button===2){keys.add('Mouse2');doAction('heavy')}else if(e.button===1)toggleLock(true)
 });
+window.addEventListener('mouseup',e=>{if(e.button===2)keys.delete('Mouse2')});
 window.addEventListener('mousemove',e=>{
  if(base==='play'&&!panel&&!b.lock&&canLook&&!view.inside){
   view.orbit+=e.movementX*.006;view.pitch=min(2.1,max(-.65,view.pitch+e.movementY*.009));
@@ -292,9 +364,12 @@ window.addEventListener('mousemove',e=>{
 });
 function input(dt){
  const k=id=>+keys.has(id);if(!b.lock&&!view.inside)view.orbit+=dt*(k('ArrowRight')-k('ArrowLeft'))*2.39;
- let f=k('KeyW')-k('KeyS'),s=k('KeyD')-k('KeyA'),d=max(1,hypot(f,s));
+ if(!b.lock&&!view.inside&&pad.connected){
+  view.orbit+=pad.lookX*dt*3.4;view.pitch=max(-.65,min(2.1,view.pitch+pad.lookY*dt*1.92))
+ }
+ let f=k('KeyW')-k('KeyS')+(pad.forward||0),s=k('KeyD')-k('KeyA')+(pad.x||0),d=max(1,hypot(f,s));
  let a=view.orbit;
- return {x:(sin(a)*f+cos(a)*s)/d,z:(sin(a)*s-cos(a)*f)/d,guard:k('KeyL'),sprint:k('ShiftLeft')||k('ShiftRight')}
+ return {x:(sin(a)*f+cos(a)*s)/d,z:(sin(a)*s-cos(a)*f)/d,guard:k('KeyL'),heavy:k('KeyK')||k('Mouse2'),sprint:k('ShiftLeft')||k('ShiftRight')}
 }
 function stroll(dt){
  const p=b.p,k=input(dt);b.time+=dt;p.step(dt);
@@ -302,7 +377,7 @@ function stroll(dt){
   let old=p.phase;p.move(k.x,k.z,view.inside?2.33:k.sprint?6.9:4.65,dt);
   p.yaw+=Battle.wrap(Math.atan2(k.x,k.z)-p.yaw)*dt*17;
   if(floor(old/PI)!==floor(p.phase/PI)){
-   if(!view.inside)view.event('step',p);SFX.play('step')
+   if(!view.inside)view.event('step',p);SFX.play(view.inside?'wood':'step')
   }
  }
  let width=view.inside?2.48:walk===1?4.6:4.75;
@@ -316,12 +391,20 @@ function insideCamera(){
 }
 function tick(dt){
  if(walk){stroll(dt);return}
- b.update(dt,input(dt));
+ const controls=input(dt);if(b.tapGuard){controls.guard=true;b.tapGuard=false}
+ b.update(dt,controls);
+ if(b.practice){
+  if(b.done){
+   save('lessons',get('lessons',0)|(1<<b.idx));
+   if(b.idx===5)donePractice();else preparePractice(b.idx+1)
+  }
+  return;
+ }
  if(!b.p.alive){if((dying+=dt)>1.43)ending(false);return}
  if(b.cp===0){
   if(b.fighting&&!fire){fire=true;SFX.play('flame');hud.toast('火起！　纵火贼就在前头',2.86)}
   if(b.cleared){
-   if(!walkT){view.orbit=0;view.pitch=0;hud.toast('庙前有说话声，去听个明白。',3.1)}
+   if(!walkT){view.orbit=0;view.pitch=0;hud.toast('陆谦他们还在庙前，回身截住他们！',3.1)}
    walkT+=dt;near=b.p.z<=11.8;
   }
  }else if(b.cleared){
@@ -330,18 +413,30 @@ function tick(dt){
   else if(b.cp===2&&clearedTime>1.94)ending(true)
  }
 }
+function breakFrame(dt){
+ const r=breakaway,a=r.a;r.t+=dt;
+ const e=min(1,r.t/1.76),s=e*e*(3-2*e),q=r.dir+.45*(s-.5);
+ a.t=.035+.93*s;a.run=0;
+ view.render(b,dt,1,{eye:[a.x+sin(q)*(3.32-.66*s),1.66-.56*s,a.z+cos(q)*(3.32-.66*s)],at:[a.x,1.34,a.z],fov:43});
+ if(e>=1){
+  a.t=.98;a.cd=.72;b.p.ifr=max(b.p.ifr,.48);breakaway=null;view.snap=true;
+  show('hud',true);show('revelation',false);clearKeys()
+ }
+}
 function frame(ts){
  requestAnimationFrame(frame);
  let dt=min(.099,max(.001,(ts-frameTime)/1000));frameTime=ts;
+ pad.update(dt,panel?'panel':base);
  if(base==='home'){snow(dt);return}
  if(panel||base==='end'||base==='load'||!view)return;
+ if(breakaway){breakFrame(dt);return}
  let speed=1;
  if(base==='play'){
   if(stop>0){stop-=dt;speed=.035}else if(slow>0){slow-=dt;speed=.42}
   acc+=dt*speed;let step=1/90;
-  while(acc>=step&&base==='play'){acc-=step;tick(step)}
+  while(acc>=step&&base==='play'&&!breakaway){acc-=step;tick(step)}
  }else if(scene){scene.t+=dt}
- if(base==='end')return;
+ if(base==='end'||breakaway)return;
  const shot=scene?{...scene,eye:[scene.eye[0]+.24*sin(scene.t*.36),scene.eye[1],scene.eye[2]-.15*sin(scene.t*.5)]}:null;
  view.render(b,dt*max(.32,speed),fire?1:0,shot||(view.inside?insideCamera():null));
  if(base==='play')hud.update(b,view,dt,near,walk);

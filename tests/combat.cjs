@@ -1,5 +1,5 @@
 global.window=global;
-require('../game/js/battle.js');
+require('../js/battle.js');
 const assert=require('node:assert/strict');
 const step=1/120, zero={x:0,z:0,guard:false};
 const tick=(g,n,input=zero)=>{for(let i=0;i<Math.round(n/step);i++)g.update(step,input)};
@@ -32,7 +32,16 @@ for(let n=0;n<3;n++){
  [g,p,e]=duel(n);
  g.focus=100;g.queueAction('skill');tick(g,.99);assert.equal(g.focus,0);assert.equal(g.chain,2);assert.equal(p.hp,p.maxhp);
 }
-console.log('3x mechanic tests OK');
+{
+ let [g,p,e]=duel(1);
+ g.queueAction('heavy');tick(g,.7,{...zero,heavy:true});assert.ok(p.holding&&p.charge>.45);
+ tick(g,.5);assert.ok(e.hp<e.maxhp-44);
+ [g,p,e]=duel(1);e.set('thrust',1);e.t=.49;tick(g,.13,{...zero,guard:true});
+ g.queueAction('heavy');tick(g,.31);assert.equal(p.charge,1);assert.equal(p.counter,0);
+ [g,p,e]=duel(1);e.set('guard',.98);g.queueAction('light');tick(g,.33);assert.equal(e.hp,e.maxhp);
+ [g,p,e]=duel(1);e.set('guard',.98);g.queueAction('heavy');tick(g,.56);assert.ok(e.hp<e.maxhp);
+}
+console.log('3x mechanic tests + counter / guard / hold OK');
 function trial(cp,mode,style,period=.18,draw=false){
  const counts={},log=[];
  const g=new Battle((id,actor,data)=>{

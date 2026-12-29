@@ -21,10 +21,10 @@ class Fighter{
   const [name,hp,poise,power]=actors[kind];
   Object.assign(this,{kind,x,z,yaw,id,name,hp,maxhp:hp,poise,limit:poise,power,alive:true,
    run:0,phase:0,combo:0,side:1,cd:0,ifr:0,flash:0,tick:0,hit:0,guardAge:1,poiseWait:0,
-   velocity:0,kx:0,kz:0,pattern:0,enraged:false,deathAge:0,passive:false,wind:0});
+   guardHits:0,charge:0,counter:0,series:0,kx:0,kz:0,pattern:0,enraged:false,deathAge:0,passive:false,wind:0});
   this.set('idle');
  }
- set(action,dur=1){this.action=action;this.t=0;this.dur=dur;this.hit=0;this.sound=false}
+ set(action,dur=1){if(action!=='heavy'){this.charge=0;this.holding=false}this.action=action;this.t=0;this.dur=dur;this.hit=0;this.sound=false}
  step(dt){
   this.ifr=max(0,this.ifr-dt);this.cd=max(0,this.cd-dt);this.flash=max(0,this.flash-dt);
   this.run*=Math.exp(-12*dt);this.tick+=dt;
@@ -36,7 +36,7 @@ class Fighter{
   }
  }
  move(x,z,speed,dt){
-  this.x+=x*speed*dt;this.z+=z*speed*dt;
+  this.x+=x*speed*dt;this.z+=z*speed*dt;this.travel=wrap(atan2(x,z)-this.yaw);
   this.run=min(1,this.run+dt*21);this.phase+=dt*(3.1+speed*1.89);
  }
  push(yaw,speed){this.kx=sin(yaw)*speed;this.kz=cos(yaw)*speed}
@@ -51,7 +51,7 @@ class Battle{
   this.foes=[];this.chain=0;this.chainT=0;this.focus=cp===0?35:55;this.stamina=100;this.wine=3;
   this.nextGuard=0;this.parryWindow=0;this.regen=0;this.lastLight=0;this.queue=null;this.lock=null;
   this.dodgePerfect=false;this.aggression=0;this.over=0;this.fighting=false;this.cleared=false;
-  this.zone=cp;this.stats.kills=[0,2,4][cp];
+  this.zone=cp;this.p.counter=0;this.stats.kills=[0,2,4][cp];
   this.spawn(cp);this.guardWas=false;this.guardBuffer=0;
  }
  spawn(cp){
@@ -68,17 +68,20 @@ class Battle{
   return best;
  }
  vulnerable(){return this.foes.find(e=>e.alive&&!e.passive&&e.action==='stunned'&&dist(this.p,e)<3.75)}
- queueAction(id){this.queue={id,until:this.time+(id==='dodge'?.21:.33)}}
+ queueAction(id,direction){this.queue={id,direction,until:this.time+(id==='dodge'?.21:.33)}}
  signal(msg){this.emit('signal',this.p,msg)}
  gain(n){this.focus=clamp(this.focus+n,0,100)}
  spend(n){this.stamina=max(0,this.stamina-n);this.regen=.48}
  use(id,ix,iz){
   const p=this.p,a=p.action,busy=a!=='idle'&&a!=='guard';
-  const cancel=(a==='light'&&p.t>.51)||(a==='heavy'&&p.t>.68)||(a==='parry'&&p.t>.31);
+  const cancel=(a==='light'&&p.t>(id==='dodge'?.43:.51))||(a==='heavy'&&(p.t>.68||p.holding&&id==='dodge'))||(a==='parry'&&p.t>.27);
   if(busy&&!cancel)return false;
   if(id==='dodge'){
    if(this.stamina<19)return false;
    this.spend(19);p.set('dodge',.5);p.ifr=.335;this.dodgePerfect=false;
+   p.dodgeFrom={x:p.x,z:p.z};
+   const dir=this.queue?.direction;
+   if(dir&&hypot(dir.x,dir.z)>.1){ix=dir.x;iz=dir.z}
    p.roll=hypot(ix,iz)>.1?atan2(ix,iz):p.yaw+PI;
    p.side=sin(p.roll-p.yaw)<0?-1:1;this.emit('dash',p);return true;
   }
@@ -103,7 +106,8 @@ class Battle{
   if(id==='light'){
    p.combo=this.lastLight>this.time?(p.combo+1)%3:0;
    this.lastLight=this.time+.97;p.set('light',[.51,.55,.67][p.combo]);
-  }else if(id==='heavy'){p.set('heavy',.90);this.lastLight=0}
+  }else if(id==='heavy'){p.set('heavy',.90);p.charge=0;p.holding=false;p.released=false;this.lastLight=0;
+   if(p.counter>0){p.charge=1;p.counter=0;p.released=true;p.t=.27;this.signal('借 力');this.emit('counter',p)}}
   else{this.focus=0;p.set('skill',1.18);p.ifr=1.03;this.emit('skill',p);this.signal('回马枪')}
   return true;
  }
@@ -140,30 +144,48 @@ class Battle{
  }
  strike(p){
   const id=p.action,heavy=id==='heavy',skill=id==='skill',fin=id==='finisher',last=p.combo===2;
-  const range=skill?4.45:fin?4:heavy?3.58:last?3.29:3.02;
+  const power=heavy?p.charge:0;
+  const range=skill?4.19:fin?4:heavy?3.38+power*.52:last?3.16:2.94;
   const arc=skill?PI:heavy?1.08:last?.93:1.38;
-  const atk=fin?96:skill?40:heavy?34:last?24:16;
-  const balance=fin?0:skill?35:heavy?33:last?21:12;
+  const atk=fin?99:skill?40:heavy?34+power*38:last?24:16;
+  const balance=fin?0:skill?35:heavy?33+power*29:last?21:12;
   for(const a of this.foes){
    if(!a.alive||a.passive||dist(a,p)>range||fin&&p.victim!==a)continue;
    if(abs(wrap(toward(p,a)-p.yaw))>arc&&dist(p,a)>.82)continue;
+   if(a.action==='guard'&&a.kind==='lu'){
+    if(!heavy&&!skill&&!fin){
+     this.emit('block',a);p.push(toward(a,p),5);a.cd=.07;a.t=.87;this.crack(a,8);
+     if(a.action!=='stunned')this.emit('hint',a,'陆谦架刀　·　重击可破',1.5);
+     continue;
+    }
+    this.emit('shatter',a);this.signal('破 招');this.crack(a,25);
+   }
    this.hurt(a,atk,balance,p,heavy||fin?9:3.5,heavy||skill||fin||last);
+   if(a.kind==='lu'&&a.alive&&this.mode>0&&id==='light'){
+    a.guardHits++;
+    if(a.guardHits>=3&&!attacks[a.action]&&a.action!=='stunned'&&a.action!=='roar'){
+      a.set('guard',.96);a.guardHits=0;a.cd=1;this.emit('stance',a);
+    }
+   }else if(heavy||skill)a.guardHits=0;
    if(fin&&a.alive){a.poise=a.limit;a.set('hurt',.72);a.cd=.9}
   }
  }
  defend(e,move){
-  const p=this.p,d=dist(p,e),unblock=e.action==='slam';
-  if(!p.alive||d>move.length+(e.kind==='lu'?.47:.18)||abs(wrap(toward(e,p)-e.yaw))>move.arc)return;
+  const p=this.p,unblock=e.action==='slam';
+  const inArc=q=>dist(q,e)<=move.length+(e.kind==='lu'?.47:.18)&&abs(wrap(toward(e,q)-e.yaw))<=move.arc;
+  // A successful sidestep leaves the cone before the damage frame. Test its
+  // starting position only to award the dodge, never to apply damage.
+  if(!p.alive||(!inArc(p)&&!(p.action==='dodge'&&p.t<.5&&p.dodgeFrom&&inArc(p.dodgeFrom))))return;
   if(p.ifr>0){
    if(p.action==='dodge'&&!this.dodgePerfect&&p.t<.5){
-    this.dodgePerfect=true;this.stats.dodges++;this.gain(22);this.stamina=min(100,this.stamina+14);
+    this.dodgePerfect=true;p.counter=.97;this.stats.dodges++;this.gain(22);this.stamina=min(100,this.stamina+14);
     this.signal('惊 鸿');this.emit('perfect',p);
    }
    return;
   }
   if((p.action==='guard'||p.action==='parry')&&!unblock&&abs(wrap(toward(p,e)-p.yaw))<2.25){
    if(this.parryWindow>0){
-    p.set('parry',.44);p.ifr=.33;this.stats.deflects++;this.gain(29);
+    p.set('parry',.44);p.counter=.94;p.ifr=.33;this.stats.deflects++;this.gain(29);
     this.stamina=min(100,this.stamina+20);e.set('hurt',.72);e.cd=1.08;e.push(toward(p,e),5);
     this.crack(e,e.kind==='lu'?58:71);this.emit('parry',e);
     if(e.action!=='stunned')this.signal('弹 反');return;
@@ -179,7 +201,7 @@ class Battle{
   const p=this.p;
   let {x:ix,z:iz,guard}=input;
   if(this.lock&&(!this.lock.alive||this.lock.passive||dist(this.lock,p)>19))this.lock=null;
-  this.regen-=dt;this.parryWindow-=dt;this.nextGuard-=dt;this.chainT-=dt;
+  p.counter=max(0,p.counter-dt);this.regen-=dt;this.parryWindow-=dt;this.nextGuard-=dt;this.chainT-=dt;
   if(this.chainT<=0)this.chain=0;
   if(this.regen<=0)this.stamina=min(100,this.stamina+dt*(p.action==='guard'?14:29));
   if(p.t>=1&&p.action!=='idle'&&p.action!=='guard')p.set('idle');
@@ -209,8 +231,18 @@ class Battle{
   }else if(['light','heavy','skill','finisher'].includes(p.action)){
    const a=p.action,t=p.victim,f=a==='light'?.44:a==='heavy'?.56:a==='skill'?.35:.54;
    if(t&&t.alive&&p.t<f*.84)face(p,toward(p,t),dt*16);
+   if(a==='heavy'&&p.t>=.306&&!p.released){
+    if(input.heavy&&p.charge<1){
+      p.t=.305;p.holding=true;
+      if(!p.charge)this.emit('windup',p);
+      p.charge=min(1,p.charge+dt*1.39);this.regen=.34;
+      if(p.charge===1){this.signal('破 阵');this.emit('counter',p)}
+      return;
+    }
+    p.released=true;p.holding=false;
+   }
    if(p.t<f+.08&&(!t||dist(t,p)>1.56)){
-    const s=dt*(a==='finisher'?5:a==='heavy'?3.75:3.28);p.x+=sin(p.yaw)*s;p.z+=cos(p.yaw)*s;
+    const s=dt*(a==='finisher'?5:a==='heavy'?3.75+6.4*p.charge:3.28);p.x+=sin(p.yaw)*s;p.z+=cos(p.yaw)*s;
    }
    if(!p.sound&&p.t>f-.2){p.sound=true;this.emit(a==='heavy'?'heavy':a==='light'&&p.combo===2?'thrust':'swipe',p)}
    if(!p.hit&&p.t>=f||p.hit===1&&a==='skill'&&p.t>=.65){p.hit++;this.strike(p)}
@@ -220,9 +252,10 @@ class Battle{
   const p=this.p,d=dist(a,p),boss=a.kind==='lu';
   if(a.passive||!this.fighting||!p.alive)return;
   if(a.t>=1&&a.action!=='idle'){
-   if(a.action==='stunned'){a.poise=a.limit;a.cd=.48}
+   if(a.action==='stunned'){a.poise=a.limit;a.cd=.48;a.series=0}
    a.set('idle');
   }
+  if(a.action==='guard'){face(a,toward(a,p),dt*14);return}
   if(a.action==='idle'){
    if(boss&&a.hp<=a.maxhp*.52&&!a.enraged){a.enraged=true;a.set('roar',1.3);a.cd=1.4;this.emit('rage',a);return}
    face(a,toward(a,p),dt*12);
@@ -230,7 +263,7 @@ class Battle{
      a.kind==='guard'?['sweep','slam','thrust']:['thrust','sweep','thrust'];
    const atk=seq[a.pattern%seq.length],range=(atk==='sweep'?2.7:3.28)+(boss?.38:0);
    if(d<range&&a.cd<=0&&this.aggression<=0){
-    a.pattern++;a.set(atk,attacks[atk].dur*(a.enraged?.74:boss?.9:a.kind==='rogue'?.94:1.07)*(this.mode===0?1.14:1));
+    a.pattern++;a.series=0;a.set(atk,attacks[atk].dur*(a.enraged?.74:boss?.9:a.kind==='rogue'?.94:1.07)*(this.mode===0?1.14:1));
     a.yaw=toward(a,p);this.aggression=boss?.22:1.09;
     a.cd=a.dur+(boss?(a.enraged?.12:.48):a.kind==='thug'?1.45:.86);
     this.emit('warn',a);return;
@@ -244,6 +277,9 @@ class Battle{
    if(a.t<.38)face(a,toward(a,p),dt*6.9);
    if(a.t>.36&&a.t<.61&&d>1.28){
     let s=m.advance*dt/(a.dur*.25);a.x+=sin(a.yaw)*s;a.z+=cos(a.yaw)*s;
+   }
+   if(boss&&a.enraged&&this.mode>0&&a.action==='thrust'&&a.t>=.79&&a.hit&&a.series===0&&d<3.8){
+    a.set('sweep',this.mode===1?.9:.82);a.yaw=toward(a,p);a.cd=a.dur+.48;a.series=1;this.emit('warn',a);return;
    }
    if(a.t>.44&&!a.sound){a.sound=true;this.emit(a.action==='slam'?'heavy':a.action==='thrust'?'thrust':'swipe',a)}
    if(a.t>=.60&&!a.hit){a.hit=1;if(a.action==='slam')this.emit('smash',a);this.defend(a,m)}
